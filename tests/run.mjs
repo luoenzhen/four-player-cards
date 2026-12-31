@@ -55,6 +55,18 @@ test('掼蛋：炸弹大小', () => {
   for (let i = 1; i < list.length; i++) { assert.ok(beats(list[i], list[i - 1])); assert.ok(!beats(list[i - 1], list[i])); }
   assert.ok(beats(list[0], top(g, 'BJ')));
 });
+test('电脑出的牌也按最大牌型记：三怪带 8 和 6 是四个 8，四个 7 压不住', () => {
+  const d = makeRules('daguai', 4);
+  const east = C('BJ BJ SJ d8 c6 d3');
+  const north = C('c7 d7 c7 SJ h10 s3');
+  const H = new ClimbHand({ rules: d, hands: [C('s3'), east, north, C('s5')], leader: 1 });
+  const weak = { type: 'full', group: '5', bomb: 0, tier: 3, key: 8, sub: 0, rank: 8, cards: east.slice(0, 5) };
+  H.play(weak);
+  assert.equal(H.prev.type, 'four');
+  assert.equal(H.prev.rank, 8);
+  assert.throws(() => H.play({ type: 'four', group: '5', bomb: 0, tier: 4, key: 7, cards: north.slice(0, 5) }));
+  assert.ok(options(d, north, H.prev).every((p) => beats(p, H.prev)));
+});
 test('斗地主：不能三带一，2 和怪不进顺子', () => {
   const d = makeRules('doudizhu');
   assert.equal(top(d, 's3 h3 c3 d5'), undefined);
@@ -143,7 +155,10 @@ function climb(id, brains) {
       assert.ok(again, id + ' 电脑出了不合规矩的牌 ' + JSON.stringify(p));
       assert.equal(new Set(p.cards.map((c) => c.id)).size, p.cards.length);
       assert.ok(p.cards.every((c) => v.hand.includes(c)));
-      H.play(again);
+      const before = v.prev;
+      H.play(p);
+      const best = classify(rules, p.cards).find((x) => !before || beats(x, before));
+      assert.deepEqual([H.last.type, H.last.key], [best.type, best.key], id + ' 牌型记小了');
     } else if (v.prev) H.pass();
     else H.play(resolve(rules, [v.hand[0]], null));
   }

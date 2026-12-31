@@ -270,10 +270,11 @@ export class Table {
       S.now = s;
       S.says[s] = '';
       if (H.prev && S.plays[s].length) { S.plays[s].forEach((c) => S.gone.set(c.id, s)); S.plays[s] = []; }
-      const p = await this.askClimb(R, H, s);
+      let p = await this.askClimb(R, H, s);
       let r;
       if (p) {
         r = H.play(p);
+        p = H.last;
         S.hands = H.hands;
         S.plays[s] = arrange(R, p);
         S.z[s] = ++seq;

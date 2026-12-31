@@ -93,8 +93,12 @@ const TYPE_NAME = {
   four: '四带一', five: '五根'
 };
 export function playName(R, p) {
-  if (R.id === 'daguai' && p.type === 'full') return '葫芦';
-  if (p.type === 'bomb') return p.cards.length + ' 张炸弹';
+  const r = p.type === 'four' || p.type === 'five' || p.type === 'full' || p.type === 'bomb' ? rankName(p.rank) : '';
+  if (p.type === 'four') return `四带一 ${r}`;
+  if (p.type === 'five') return `五根 ${r}`;
+  if (p.type === 'full') return `${R.id === 'daguai' ? '葫芦' : '三带二'} ${r}`;
+  if (p.type === 'bomb') return `${p.cards.length} 个 ${r} 炸弹`;
+  if (p.type === 'straight' || p.type === 'sflush') return `${TYPE_NAME[p.type]}到 ${rankName(p.key)}`;
   if (p.type === 'single') return '单张 ' + rankName(p.rank);
   if (p.type === 'pair') return '一对 ' + rankName(p.rank);
   if (p.type === 'triple') return '三张 ' + rankName(p.rank);
@@ -171,8 +175,18 @@ export function resolve(R, cards, prev) {
   return (prev ? all.find((p) => beats(p, prev)) : all[0]) || null;
 }
 
-/** 手里能出的牌（同样效果的只列一种）。 */
+/** 手里能出的牌（同样效果的只列一种）。带百搭的一律按能算到的最大牌型。 */
 export function options(R, hand, prev) {
+  const seen = new Set();
+  const out = [];
+  for (const p of build(R, hand, prev)) {
+    const q = p.cards.some(R.isWild) && p.cards.length > 1 ? resolve(R, p.cards, prev) : p;
+    const id = q.type + q.key + '/' + q.sub + '/' + q.cards.length + '/' + q.cards.filter(R.isWild).map((c) => c.r).sort().join();
+    if (!seen.has(id)) { seen.add(id); out.push(q); }
+  }
+  return out;
+}
+function build(R, hand, prev) {
   const wild = hand.filter(R.isWild);
   const plain = hand.filter((c) => !R.isWild(c));
   const by = Array.from({ length: 18 }, () => []);
@@ -400,6 +414,9 @@ export function choose(R, view) {
     const ctl = playControl(R, p);
     if (rest.groups === 1) v -= ctl;
     if (!prev) {
+      // 离走完还远，别一上来就把几张百搭一起扔了
+      const wilds = p.cards.filter(R.isWild).length;
+      if (wilds > 1 && rest.groups > 2) v += (wilds - 1) * 0.6;
       if (p.cards.length === foeMin && foeMin <= 5) v += (1 - Math.min(1, ctl)) * (foeMin === 1 ? 2.5 : 1.2);
       if (p.cards.length === palMin && palMin <= 2 && foeMin > palMin) v -= (1 - Math.min(1, ctl)) * 1.2;
       v -= p.cards.length * 0.02;
@@ -469,9 +486,12 @@ export class ClimbHand {
   /** 出牌。返回 { cleared }：这一轮是否结束，换人领出。 */
   play(p) {
     const s = this.turn;
-    if (this.prev && !beats(p, this.prev)) throw new Error('压不住上一手');
+    // 不管是谁出的，同一手牌都按能算到的最大牌型记。
+    p = resolve(this.rules, p.cards, this.prev);
+    if (!p) throw new Error('这手牌不能出');
     this.hands[s] = without(this.hands[s], p.cards);
     this.prev = p;
+    this.last = p;
     this.prevBy = s;
     this.waiting = new Set([0, 1, 2, 3].filter((x) => x !== s && this.hands[x].length && !this.dead.has(x)));
     if (p.bomb >= 6) this.bombs++;
