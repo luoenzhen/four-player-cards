@@ -386,7 +386,7 @@ th { font-weight: 500; color: #bfd0c7; font-size: 16px; }
 
 html[lang='en'] .lang [lang='en'], html:not([lang='en']) .lang [lang='zh'] { display: none; }
 html[lang='en'] { --sans: 'Noto Sans SC', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
-html[lang='en'] .game b { font-size: 25px; }
+html[lang='en'] .game b { font-size: 22px; white-space: nowrap; }
 html[lang='en'] .tiles .game b { font-size: 22px; }
 @media (min-width: 900px) and (min-height: 700px) { html[lang='en'] .shelf:not(.tiles) .game { min-height: 366px; } html[lang='en'] .shelf:not(.tiles) .line { min-height: 4.8em; } }
 .deep #info { text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, 0.8); }

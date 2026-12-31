@@ -576,7 +576,7 @@ function draw(now) {
   gl.render(P.scene, P.cam);
   gl.domElement.dataset.frames = Number(gl.domElement.dataset.frames || 0) + 1;
   // 机器吃不消就先降清晰度，还不行就换回平面的桌子
-  if (moving && last && now - last < 1000) {
+  if (moving && last && now - last < 400) { // 间隔更长多半是窗口被挡住了，不是机器慢
     slow.push(now - last);
     if (slow.length >= 24) {
       const mean = slow.reduce((a, b) => a + b, 0) / slow.length;
