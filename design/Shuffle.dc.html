@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>洗牌和切牌</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+body{margin:0}
+.bk{transition:left .7s cubic-bezier(.3,.7,.3,1),top .7s cubic-bezier(.3,.7,.3,1),transform .7s cubic-bezier(.3,.7,.3,1)}
+@media (prefers-reduced-motion:reduce){.bk{transition:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: linear-gradient(100deg, #3B2417, #2A180E 45%, #402818); font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #F3EEE2">
+<div style="position: absolute; inset: 22px; border-radius: 120px; background: radial-gradient(ellipse 65% 70% at 50% 42%, #2A6C63, #174640 58%, #0B2623); box-shadow: inset 0 0 0 2px rgba(0,0,0,0.5), inset 0 10px 40px rgba(0,0,0,0.55), 0 0 0 5px #1C0F08"></div>
+<svg aria-hidden="true" style="position: absolute; left: 22px; top: 22px; width: 1396px; height: 856px; border-radius: 120px; opacity: 0.16; mix-blend-mode: overlay"><filter id="feltShuffle"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter><rect width="1396" height="856" filter="url(#feltShuffle)"></rect></svg>
+
+<div style="position: absolute; left: 0; top: 66px; width: 1440px; text-align: center">
+<h1 style="margin: 0; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 44px; line-height: 1.2">{{title}}</h1>
+<p style="margin: 8px 0 0; font-size: 18px; line-height: 1.5; color: #D5E0D9">{{sub}}</p>
+</div>
+
+<sc-for list="{{backs}}" as="b" hint-placeholder-count="108">
+<div class="bk" style="position: absolute; left: {{b.x}}px; top: {{b.y}}px; width: 80px; height: 112px; transform: rotate({{b.rot}}deg); border-radius: 5px; background: #FBFAF7; box-shadow: 0 1px 4px rgba(0,0,0,0.5)"><div style="position: absolute; inset: 4px; border-radius: 3px; background-color: #8A2230; background-image: repeating-linear-gradient(45deg, rgba(255,240,225,0.34) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, rgba(255,240,225,0.34) 0 1px, transparent 1px 6px)"></div></div>
+</sc-for>
+
+<div style="position: absolute; left: 0; top: 722px; width: 1440px; display: flex; flex-direction: column; align-items: center; gap: 16px">
+<sc-if value="{{cutting}}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; align-items: center; gap: 16px; font-size: 17px">从第几张切<input type="range" min="10" max="98" value="{{cut}}" onInput="{{setCut}}" style="width: 420px; height: 44px; accent-color: #F0B45A"><span style="width: 64px; font-weight: 700">{{cut}} 张</span></label>
+</sc-if>
+<div style="display: flex; gap: 14px">
+<button onClick="{{wash}}" style="height: 52px; padding: 0 32px; border: 0; border-radius: 26px; background: #F0B45A; color: #23160A; font: 700 19px 'Noto Sans SC', sans-serif; cursor: pointer">再搓一遍</button>
+<button onClick="{{doCut}}" style="height: 52px; padding: 0 32px; border: 1.5px solid #F3EEE2; border-radius: 26px; background: rgba(8,20,18,0.55); color: #F3EEE2; font: 500 18px 'Noto Sans SC', sans-serif; cursor: pointer">收拢，切牌</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const rnd = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; };
+const scatter = () => Array.from({ length: 108 }, () => { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()); return { x: 680 + Math.cos(a) * r * 440, y: 372 + Math.sin(a) * r * 170, rot: Math.round(rnd() * 360) }; });
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { cutting: false, cut: 47, pos: scatter() }; }
+  renderVals() {
+    const { cutting, cut, pos } = this.state;
+    const stack = (i) => { const up = i >= 108 - cut, n = up ? i - (108 - cut) : i; return { x: (up ? 800 : 560) + n * 0.25, y: 400 - n * 0.9, rot: up ? 2 : -1 }; };
+    return {
+      cutting, cut, title: cutting ? '你来切牌' : '搓牌',
+      sub: cutting ? '拖动选位置，上面一叠换到下面，然后发牌' : '108 张摊开搓匀，每个人都看得见',
+      backs: pos.map((p, i) => (cutting ? stack(i) : p)),
+      wash: () => this.setState({ cutting: false, pos: scatter() }), doCut: () => this.setState({ cutting: true }), setCut: (e) => this.setState({ cut: Number(e.target.value) })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>牌桌</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: linear-gradient(100deg, #3B2417, #2A180E 45%, #402818); font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #F3EEE2">
+<div style="position: absolute; inset: 22px; border-radius: 120px; background: radial-gradient(ellipse 65% 70% at 50% 42%, #2A6C63, #174640 58%, #0B2623); box-shadow: inset 0 0 0 2px rgba(0,0,0,0.5), inset 0 10px 40px rgba(0,0,0,0.55), 0 0 0 5px #1C0F08"></div>
+<svg aria-hidden="true" style="position: absolute; left: 22px; top: 22px; width: 1396px; height: 856px; border-radius: 120px; opacity: 0.16; mix-blend-mode: overlay"><filter id="feltTable"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter><rect width="1396" height="856" filter="url(#feltTable)"></rect></svg>
+
+<div style="position: absolute; left: 84px; top: 58px; width: 330px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 32px; line-height: 1.2">{{g.title}}</div>
+<sc-for list="{{g.info}}" as="t" hint-placeholder-count="2"><div style="display: flex; gap: 10px; font-size: 17px; line-height: 1.5"><span style="color: #BFD0C7">{{t.k}}</span><span style="font-weight: 700">{{t.v}}</span></div></sc-for>
+</div>
+<div style="position: absolute; right: 84px; top: 58px; display: flex; flex-direction: column; align-items: flex-end; gap: 14px">
+<div style="display: flex; gap: 8px">
+<button aria-label="看上一轮" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: rgba(0,0,0,0.3); color: #F3EEE2; cursor: pointer; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5 L4 10 L9 10 M4.5 10 A8 8 0 1 1 4 14 M12 8 L12 13 L15 15"></path></svg></button>
+<button aria-label="声音" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: rgba(0,0,0,0.3); color: #F3EEE2; cursor: pointer; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 L8 9 L13 5 L13 19 L8 15 L4 15Z M16.5 9 A4 4 0 0 1 16.5 15 M19 6.5 A8 8 0 0 1 19 17.5"></path></svg></button>
+<button aria-label="离开牌桌" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: rgba(0,0,0,0.3); color: #F3EEE2; cursor: pointer; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4 L5 4 L5 20 L10 20 M10 12 L20 12 M16 8 L20 12 L16 16"></path></svg></button>
+</div>
+<div style="text-align: right"><div style="font-size: 16px; color: #BFD0C7">{{g.scoreLabel}}</div><div style="font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 34px; line-height: 1.25; color: #F0B45A">{{g.score}}</div></div>
+</div>
+
+<sc-for list="{{backs}}" as="b" hint-placeholder-count="20">
+<div style="position: absolute; left: {{b.x}}px; top: {{b.y}}px; width: 56px; height: 78px; transform: rotate({{b.rot}}deg); border-radius: 4px; background: #FBFAF7; box-shadow: 0 1px 3px rgba(0,0,0,0.5)"><div style="position: absolute; inset: 3px; border-radius: 2px; background-color: #8A2230; background-image: repeating-linear-gradient(45deg, rgba(255,240,225,0.34) 0 1px, transparent 1px 5px), repeating-linear-gradient(-45deg, rgba(255,240,225,0.34) 0 1px, transparent 1px 5px)"></div></div>
+</sc-for>
+
+<sc-for list="{{g.seats}}" as="s" hint-placeholder-count="4">
+<div style="position: absolute; left: {{s.x}}px; top: {{s.y}}px; height: 40px; padding: 0 16px 0 5px; border-radius: 20px; background: rgba(8,20,18,0.82); display: flex; align-items: center; gap: 9px; white-space: nowrap; font-size: 16px; box-shadow: {{s.ring}}"><span style="width: 30px; height: 30px; border-radius: 15px; background: {{s.tone}}; color: #14211E; font-weight: 700; display: grid; place-items: center; font-family: 'Noto Serif SC', serif">{{s.seat}}</span><span style="font-weight: 700">{{s.who}}</span><span style="color: #D5E0D9">{{s.note}}</span></div>
+</sc-for>
+
+<sc-for list="{{plays}}" as="p" hint-placeholder-count="8">
+<div style="position: absolute; left: {{p.x}}px; top: {{p.y}}px; transform: rotate({{p.rot}}deg)"><dc-import name="Card" rank="{{p.r}}" suit="{{p.s}}" w="{{p.w}}" hint-size="82px,115px"></dc-import></div>
+</sc-for>
+<sc-for list="{{g.says}}" as="q" hint-placeholder-count="1"><div style="position: absolute; left: {{q.x}}px; top: {{q.y}}px; width: 160px; text-align: center; font-family: 'Noto Serif SC', serif; font-weight: 700; font-size: 26px; color: #E4ECE7">{{q.t}}</div></sc-for>
+<div style="position: absolute; left: 560px; top: 368px; width: 320px; text-align: center; font-size: 18px; line-height: 1.5; color: #E4ECE7">{{g.center}}</div>
+
+<div style="position: absolute; left: 0; top: 606px; width: 1440px; display: flex; justify-content: center; gap: 14px">
+<button onClick="{{pass}}" style="height: 50px; min-width: 112px; border: 1.5px solid #F3EEE2; border-radius: 25px; background: rgba(8,20,18,0.55); color: #F3EEE2; font: 500 18px 'Noto Sans SC', sans-serif; cursor: pointer">{{leftLabel}}</button>
+<button onClick="{{hint}}" style="height: 50px; min-width: 112px; border: 1.5px solid #F3EEE2; border-radius: 25px; background: rgba(8,20,18,0.55); color: #F3EEE2; font: 500 18px 'Noto Sans SC', sans-serif; cursor: pointer">提示</button>
+<button onClick="{{play}}" style="height: 50px; min-width: 148px; border: 0; border-radius: 25px; background: #F0B45A; color: #23160A; font: 700 19px 'Noto Sans SC', sans-serif; cursor: pointer">{{playLabel}}</button>
+</div>
+
+<sc-for list="{{hand}}" as="c" hint-placeholder-count="21">
+<button onClick="{{c.pick}}" aria-label="{{c.label}}" aria-pressed="{{c.on}}" style="position: absolute; left: {{c.x}}px; top: {{c.y}}px; width: 100px; height: 140px; padding: 0; border: 0; background: transparent; cursor: pointer; transform: rotate({{c.rot}}deg); border-radius: 6px; box-shadow: {{c.ring}}; text-align: left"><dc-import name="Card" rank="{{c.r}}" suit="{{c.s}}" w="{{ 100 }}" hint-size="100px,140px"></dc-import></button>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"game":{"editor":"enum","options":["bashi","guandan","doudizhu","daguai"],"default":"bashi"},"$preview":{"width":1440,"height":900}}'>
+const parse = (t) => t.split(' ').map((x) => x === 'BJ' || x === 'SJ' ? { r: x, s: 's' } : { r: x.slice(1), s: x[0] });
+const NAME = { s: '黑桃', h: '红桃', c: '梅花', d: '方块' };
+const GAMES = {
+  bashi: {
+    title: '八十分', info: [{ k: '我方打', v: '8' }, { k: '主牌', v: '黑桃' }, { k: '庄家', v: '对家' }], scoreLabel: '闲家抓分', score: '35 / 80', center: '对家出了拖拉机，这一轮桌上有 10 分',
+    counts: { top: 17, left: 17, right: 21 }, notes: { top: '庄 · 17 张', left: '17 张', right: '21 张，下一个出', me: '该你了' },
+    top: 'hQ hQ hJ hJ', left: 'h10 h7 h7 h3', right: '', says: [], pass: '理牌',
+    hand: 'BJ SJ s8 h8 sA sK s10 s10 s7 s4 hA hK hK h9 h6 h5 cQ cJ c3 d10 d3', pick: [11, 12, 14, 15]
+  },
+  guandan: {
+    title: '掼蛋', info: [{ k: '我方打', v: '10' }, { k: '对方打', v: '7' }, { k: '逢人配', v: '红桃 10' }], scoreLabel: '桌上最大', score: '四个 9', center: '上家炸了，五张的炸弹能压住',
+    counts: { top: 22, left: 17, right: 14 }, notes: { top: '22 张', left: '17 张', right: '14 张', me: '该你了' },
+    top: '', left: 's9 h9 c9 c9', right: 's5 h5 d5 c4 d4', says: [{ x: 640, y: 214, t: '不要' }], pass: '不要',
+    hand: 'SJ h10 s10 sA dA sK hK cK hQ cQ dJ s9 d9 h8 s7 h7 c7 d7 d6 c3 s2', pick: [1, 14, 15, 16, 17]
+  },
+  doudizhu: {
+    title: '四人斗地主', info: [{ k: '地主', v: '上家' }, { k: '叫分', v: '3 分' }], scoreLabel: '底牌 8 张', score: '归地主', center: '上家出了五张顺子',
+    counts: { top: 23, left: 26, right: 21 }, notes: { top: '农民 · 23 张', left: '地主 · 26 张', right: '农民 · 21 张', me: '农民，该你了' },
+    top: '', left: 's5 h6 d7 c8 s9', right: '', says: [], pass: '不要', bottom: 'SJ c2 sA hQ d9 s8 d5 h3',
+    hand: 'BJ s2 d2 cA sK hK dQ cQ cJ hJ h10 s10 s9 d8 h8 d6 s6 c6 h4 c4 s3 d3', pick: [6, 8, 10, 12, 13]
+  },
+  daguai: {
+    title: '大怪路子', info: [{ k: '我方', v: '你和对家' }, { k: '这一轮', v: '五张' }], scoreLabel: '桌上最大', score: '同花', center: '葫芦能压同花',
+    counts: { top: 19, left: 12, right: 15 }, notes: { top: '19 张', left: '12 张', right: '15 张', me: '该你了' },
+    top: '', left: 'cK cJ c9 c6 c3', right: 's8 c7 d6 h5 s4', says: [{ x: 640, y: 214, t: '过' }], pass: '过',
+    hand: 'BJ SJ s2 hA dA sK dQ sQ hJ s9 h9 d9 d8 h6 c4 d4 s3', pick: [9, 10, 11, 14, 15]
+  }
+};
+const lay = (t, cx, y, step, cw = 82) => { if (!t) return []; const l = parse(t), w = cw + (l.length - 1) * step; return l.map((c, i) => ({ ...c, w: cw, x: cx - w / 2 + i * step, y: y + (cw === 82 ? ((i * 7) % 5) - 2 : 0), rot: cw === 82 ? ((i * 13) % 7) - 3 : 0 })); };
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: null, played: null }; }
+  renderVals() {
+    const id = GAMES[this.props.game] ? this.props.game : 'bashi', G = GAMES[id];
+    const sel = this.state.sel ?? G.pick, played = this.state.played;
+    const all = parse(G.hand).map((c, i) => ({ ...c, i })), left = played ? all.filter((c) => !played.includes(c.i)) : all;
+    const step = Math.min(50, 1080 / Math.max(1, left.length - 1)), mid = (left.length - 1) / 2, x0 = 720 - (100 + (left.length - 1) * step) / 2;
+    const hand = left.map((c, n) => { const on = !played && sel.includes(c.i), m = n - mid; return { ...c, on, x: x0 + n * step, y: 694 + m * m * 0.2 - (on ? 26 : 0), rot: m * 0.55, ring: on ? '0 0 0 3px #F0B45A' : 'none', label: c.r === 'BJ' ? '大王' : c.r === 'SJ' ? '小王' : NAME[c.s] + c.r, pick: () => { if (!played) this.setState({ sel: on ? sel.filter((k) => k !== c.i) : sel.concat(c.i) }); } }; });
+    const backs = [];
+    const fan = (n, f) => { for (let i = 0; i < n; i++) backs.push(f(i, i - (n - 1) / 2)); };
+    fan(G.counts.top, (i, m) => ({ x: 692 - m * 13, y: 40 - m * m * 0.12, rot: 180 + m * 0.9 }));
+    fan(G.counts.left, (i, m) => ({ x: 74 - m * m * 0.12, y: 361 + m * 11, rot: 90 + m * 0.9 }));
+    fan(G.counts.right, (i, m) => ({ x: 1310 + m * m * 0.12, y: 361 - m * 11, rot: -90 + m * 0.9 }));
+    const mine = played ? all.filter((c) => played.includes(c.i)).map((c) => (c.r === 'BJ' || c.r === 'SJ' ? c.r : c.s + c.r)).join(' ') : '';
+    const plays = [].concat(lay(G.top, 720, 214, 38), lay(G.left, 352, 340, 36), lay(G.right, 1088, 340, 36), lay(mine, 720, 456, 38), lay(G.bottom, 1218, 193, 33, 46));
+    const seat = (x, y, s, who, note, tone, on) => ({ x, y, seat: s, who, note, tone, ring: on ? '0 0 0 2.5px #F0B45A' : 'none' });
+    return {
+      g: { ...G, seats: [seat(620, 134, '北', '对家', G.notes.top, '#A9D3C6'), seat(180, 262, '西', '上家', G.notes.left, '#E9B7A6'), seat(1070, 262, '东', '下家', G.notes.right, '#E9B7A6'), seat(110, 612, '南', '你', played ? '出完，等下家' : G.notes.me, '#A9D3C6', !played)] },
+      backs, plays, hand, leftLabel: played ? '收回' : G.pass, playLabel: played ? '已出牌' : '出 ' + sel.length + ' 张',
+      pass: () => this.setState({ sel: played ? null : [], played: null }), hint: () => this.setState({ sel: null, played: null }), play: () => { if (!played && sel.length) this.setState({ played: sel }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

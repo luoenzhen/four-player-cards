@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>手机横屏牌桌</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 844px; height: 390px; position: relative; overflow: hidden; background: radial-gradient(ellipse 65% 75% at 50% 40%, #2A6C63, #174640 58%, #0B2623); font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #F3EEE2">
+<div style="position: absolute; left: 48px; top: 14px; font-size: 13px; line-height: 1.5"><b style="font-family: 'Noto Serif SC', serif; font-size: 18px">八十分</b><br>打 8，主黑桃</div>
+<div style="position: absolute; right: 48px; top: 14px; font-size: 13px; line-height: 1.5; text-align: right">闲家抓分<br><b style="font-family: 'Noto Serif SC', serif; font-size: 18px; color: #F0B45A">35 / 80</b></div>
+<div style="position: absolute; left: 372px; top: 12px; width: 100px; height: 28px; line-height: 28px; text-align: center; border-radius: 14px; background: rgba(8,20,18,0.82); font-size: 13px">对家 17 张</div>
+<div style="position: absolute; left: 48px; top: 104px; width: 92px; height: 28px; line-height: 28px; text-align: center; border-radius: 14px; background: rgba(8,20,18,0.82); font-size: 13px">上家 17 张</div>
+<div style="position: absolute; right: 48px; top: 104px; width: 92px; height: 28px; line-height: 28px; text-align: center; border-radius: 14px; background: rgba(8,20,18,0.82); font-size: 13px">下家 21 张</div>
+<sc-for list="{{plays}}" as="p" hint-placeholder-count="8">
+<div style="position: absolute; left: {{p.x}}px; top: {{p.y}}px; transform: rotate({{p.rot}}deg)"><dc-import name="Card" rank="{{p.r}}" suit="{{p.s}}" w="{{ 56 }}" hint-size="56px,78px"></dc-import></div>
+</sc-for>
+<div style="position: absolute; left: 0; top: 196px; width: 844px; display: flex; justify-content: center; gap: 10px">
+<button style="height: 44px; width: 92px; border: 1.5px solid #F3EEE2; border-radius: 22px; background: rgba(8,20,18,0.55); color: #F3EEE2; font: 500 16px 'Noto Sans SC', sans-serif">提示</button>
+<button style="height: 44px; width: 116px; border: 0; border-radius: 22px; background: #F0B45A; color: #23160A; font: 700 17px 'Noto Sans SC', sans-serif">出 4 张</button>
+</div>
+<sc-for list="{{hand}}" as="c" hint-placeholder-count="21">
+<div style="position: absolute; left: {{c.x}}px; top: {{c.y}}px; border-radius: 5px; box-shadow: {{c.ring}}"><dc-import name="Card" rank="{{c.r}}" suit="{{c.s}}" w="{{ 84 }}" hint-size="84px,118px"></dc-import></div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+const parse = (t) => t.split(' ').map((x) => x === 'BJ' || x === 'SJ' ? { r: x, s: 's' } : { r: x.slice(1), s: x[0] });
+class Component extends DCLogic {
+  renderVals() {
+    const lay = (t, x, y) => parse(t).map((c, i) => ({ ...c, x: x + i * 26, y, rot: ((i * 13) % 7) - 3 }));
+    const on = [11, 12, 14, 15];
+    return {
+      plays: lay('hQ hQ hJ hJ', 355, 54).concat(lay('h10 h7 h7 h3', 166, 90)),
+      hand: parse('BJ SJ s8 h8 sA sK s10 s10 s7 s4 hA hK hK h9 h6 h5 cQ cJ c3 d10 d3').map((c, i) => ({ ...c, x: 40 + i * 34, y: on.includes(i) ? 248 : 264, ring: on.includes(i) ? '0 0 0 2.5px #F0B45A' : 'none' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

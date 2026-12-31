@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>牌面</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}</style></helmet>
+<div style="width: 1240px; height: 560px; box-sizing: border-box; padding: 40px; background: radial-gradient(ellipse 70% 80% at 50% 45%, #2A6C63, #174640 60%, #0E302C); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 20px; align-content: center; justify-items: center">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="14">
+<dc-import name="Card" rank="{{c.r}}" suit="{{c.s}}" back="{{c.b}}" w="{{ 148 }}" hint-size="148px,207px"></dc-import>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (s, r, b) => ({ s, r, b: !!b });
+    return { cards: [c('s', 'A'), c('h', 'K'), c('c', 'Q'), c('d', 'J'), c('h', '10'), c('s', '9'), c('s', 'BJ'), c('c', '8'), c('d', '7'), c('h', '5'), c('s', 'K'), c('h', 'Q'), c('s', 'A', true), c('s', 'SJ')] };
+  }
+}
+</script>
+</body>
+</html>

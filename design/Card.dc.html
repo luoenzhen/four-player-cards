@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>单张牌</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: {{w}}px; height: {{h}}px; position: relative; font-family: Rokkitt, Rockwell, Georgia, serif">
+<div style="position: absolute; left: 0; top: 0; width: 100px; height: 140px; transform: scale({{k}}); transform-origin: 0 0; border-radius: 6px; background: #FBFAF7; box-shadow: 0 0 0 0.6px rgba(20,20,20,0.35), 0 1.5px 1px rgba(0,0,0,0.28), 0 6px 10px rgba(0,0,0,0.28); overflow: hidden; color: {{ink}}">
+<sc-if value="{{isBack}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 5px; border-radius: 3px; background-color: #8A2230; background-image: repeating-linear-gradient(45deg, rgba(255,240,225,0.34) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, rgba(255,240,225,0.34) 0 1px, transparent 1px 6px); box-shadow: inset 0 0 0 3px #8A2230, inset 0 0 0 4px rgba(255,240,225,0.75)"></div>
+<svg aria-hidden="true" viewBox="0 0 40 40" style="position: absolute; left: 30px; top: 50px; width: 40px; height: 40px"><path d="M20 1 L39 20 L20 39 L1 20Z" fill="#8A2230" stroke="#F6E8DA" stroke-width="1.2"></path><path d="M20 8 L32 20 L20 32 L8 20Z M20 14 L26 20 L20 26 L14 20Z" fill="none" stroke="#F6E8DA" stroke-width="1.2"></path></svg>
+</sc-if>
+<sc-if value="{{isFace}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{corners}}" as="c" hint-placeholder-count="2">
+<div style="position: absolute; left: 0; top: 0; width: 100px; height: 140px; transform: rotate({{c.rot}}deg)">
+<div style="position: absolute; left: 1px; top: 3px; width: 20px; display: flex; justify-content: center; text-align: center; transform: scaleX({{squeeze}}); font-weight: 700; font-size: {{rankSize}}px; line-height: {{rankLine}}px; letter-spacing: {{track}}px; white-space: pre-line">{{label}}</div>
+<svg aria-hidden="true" viewBox="0 0 24 24" style="position: absolute; left: 4.5px; top: 28px; width: 13px; height: 13px"><path d="{{suitPath}}" fill="{{ink}}"></path></svg>
+</div>
+</sc-for>
+<sc-for list="{{pips}}" as="p" hint-placeholder-count="5">
+<svg aria-hidden="true" viewBox="0 0 24 24" style="position: absolute; left: {{p.x}}px; top: {{p.y}}px; width: {{p.s}}px; height: {{p.s}}px; transform: rotate({{p.rot}}deg)"><path d="{{suitPath}}" fill="{{ink}}"></path></svg>
+</sc-for>
+<sc-if value="{{isCourt}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 22px; top: 14px; width: 56px; height: 112px; box-shadow: 0 0 0 0.8px #22314F; background: #FFFEFA; overflow: hidden">
+<sc-for list="{{corners}}" as="c" hint-placeholder-count="2">
+<div style="position: absolute; left: 0; top: 0; width: 56px; height: 112px; transform: rotate({{c.rot}}deg)">
+<svg aria-hidden="true" viewBox="0 0 56 56" style="position: absolute; left: 0; top: 0; width: 56px; height: 56px">
+<path d="{{art.item}}" fill="none" stroke="#22314F" stroke-width="1.6"></path>
+<path d="M2 56 L3 46 C6 37 16 34 22 32 L34 32 C40 34 50 37 53 46 L54 56Z" fill="{{art.robe}}" stroke="#1B2233" stroke-width="0.8"></path>
+<path d="M11 38 L17 56 L22 56 L17 35Z M45 38 L39 56 L34 56 L39 35Z" fill="#E3AE35"></path>
+<path d="M22 32 L28 56 L34 32Z" fill="{{art.panel}}" stroke="#1B2233" stroke-width="0.6"></path>
+<path d="M25 40 L31 40 M26 45 L30 45 M27 50 L29 50" stroke="#E3AE35" stroke-width="1.4"></path>
+<path d="{{art.hair}}" fill="{{art.hairFill}}" stroke="#1B2233" stroke-width="0.6"></path>
+<path d="M20 20 C20 13 36 13 36 20 C36 28 32 33 28 33 C24 33 20 28 20 20Z" fill="#F7E0C8" stroke="#1B2233" stroke-width="0.7"></path>
+<path d="{{art.beard}}" fill="{{art.hairFill}}" stroke="#1B2233" stroke-width="0.5"></path>
+<path d="M22.5 19.5 L26 19 M30 19 L33.5 19.5 M28 21 L27 25 L28.6 25" fill="none" stroke="#1B2233" stroke-width="0.8"></path>
+<path d="M23.4 21.6 L25.4 21.6 M30.6 21.6 L32.6 21.6" stroke="#1B2233" stroke-width="1.5"></path>
+<path d="M26 28 L30 28" stroke="#B3202A" stroke-width="1.4"></path>
+<path d="{{art.crown}}" fill="{{art.crownFill}}" stroke="#1B2233" stroke-width="0.8"></path>
+<path d="M17 13 L39 13 L39 16 L17 16Z" fill="{{art.panel}}" stroke="#1B2233" stroke-width="0.6"></path>
+</svg>
+<svg aria-hidden="true" viewBox="0 0 24 24" style="position: absolute; left: 3px; top: 3px; width: 12px; height: 12px"><path d="{{suitPath}}" fill="{{ink}}"></path></svg>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{isJoker}}" hint-placeholder-val="{{ false }}">
+<svg aria-hidden="true" viewBox="0 0 60 100" style="position: absolute; left: 20px; top: 20px; width: 60px; height: 100px">
+<path d="M10 74 L16 67 L22 75 L30 67 L38 75 L44 67 L50 74 L46 90 L38 81 L30 95 L22 81 L14 90Z" fill="{{jk.b}}" stroke="#1B2233" stroke-width="1"></path>
+<path d="M14 42 C3 35 1 21 7 12 C14 15 20 20 23 27 C23 15 26 7 30 3 C34 7 37 15 37 27 C40 20 46 15 53 12 C59 21 57 35 46 42Z" fill="{{jk.a}}" stroke="#1B2233" stroke-width="1"></path>
+<path d="M23 27 C23 15 26 7 30 3 C34 7 37 15 37 27 L35 42 L25 42Z" fill="{{jk.b}}" stroke="#1B2233" stroke-width="0.8"></path>
+<path d="M18 50 C18 42 42 42 42 50 C42 62 36 70 30 70 C24 70 18 62 18 50Z" fill="#F7E0C8" stroke="#1B2233" stroke-width="1"></path>
+<path d="M13 39 L47 39 L47 46 L13 46Z" fill="{{jk.c}}" stroke="#1B2233" stroke-width="0.8"></path>
+<path d="M23 50 L25.5 53.5 L23 57 L20.5 53.5Z M37 50 L39.5 53.5 L37 57 L34.5 53.5Z" fill="{{jk.a}}"></path>
+<path d="M23 61 C26 66 34 66 37 61 C34 63 26 63 23 61Z" fill="{{jk.a}}" stroke="#1B2233" stroke-width="0.6"></path>
+<circle cx="7" cy="12" r="4" fill="{{jk.c}}" stroke="#1B2233"></circle><circle cx="30" cy="4" r="3.4" fill="{{jk.c}}" stroke="#1B2233"></circle><circle cx="53" cy="12" r="4" fill="{{jk.c}}" stroke="#1B2233"></circle><circle cx="30" cy="95" r="3.4" fill="{{jk.c}}" stroke="#1B2233"></circle>
+</svg>
+</sc-if>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"rank":{"editor":"enum","options":["A","2","3","4","5","6","7","8","9","10","J","Q","K","BJ","SJ"],"default":"Q"},"suit":{"editor":"enum","options":["s","h","c","d"],"default":"h"},"w":{"editor":"int","default":200},"back":{"editor":"boolean","default":false},"$preview":{"width":200,"height":280}}'>
+const SUITS = {
+  h: 'M12 21.5 C5 15.5 2 11.8 2 7.8 C2 4.7 4.3 2.5 7 2.5 C9.2 2.5 11 3.8 12 5.8 C13 3.8 14.8 2.5 17 2.5 C19.7 2.5 22 4.7 22 7.8 C22 11.8 19 15.5 12 21.5Z',
+  s: 'M12 2 C9 6.5 2.5 10 2.5 14.8 C2.5 17.6 4.6 19.4 7 19.4 C8.8 19.4 10.3 18.5 11.2 17 C11 19.5 10 21.2 8.2 22 L15.8 22 C14 21.2 13 19.5 12.8 17 C13.7 18.5 15.2 19.4 17 19.4 C19.4 19.4 21.5 17.6 21.5 14.8 C21.5 10 15 6.5 12 2Z',
+  d: 'M12 1.5 C14 5.5 17 9 20.5 12 C17 15 14 18.5 12 22.5 C10 18.5 7 15 3.5 12 C7 9 10 5.5 12 1.5Z',
+  c: 'M12 2 A4.6 4.6 0 0 1 15.7 9.4 A4.8 4.8 0 1 1 12.9 16.6 C13.1 19.4 14 21.2 15.8 22 L8.2 22 C10 21.2 10.9 19.4 11.1 16.6 A4.8 4.8 0 1 1 8.3 9.4 A4.6 4.6 0 0 1 12 2Z'
+};
+const L = 33, C = 50, R = 67;
+const both = (ys) => ys.flatMap((y) => [[L, y], [R, y]]);
+const PIPS = {
+  '2': [[C, 28], [C, 112]], '3': [[C, 28], [C, 70], [C, 112]], '4': both([28, 112]), '5': both([28, 112]).concat([[C, 70]]),
+  '6': both([28, 70, 112]), '7': both([28, 70, 112]).concat([[C, 49]]), '8': both([28, 70, 112]).concat([[C, 49], [C, 91]]),
+  '9': both([28, 56, 84, 112]).concat([[C, 70]]), '10': both([28, 56, 84, 112]).concat([[C, 42], [C, 98]])
+};
+const ART = {
+  K: { crown: 'M17 14 L14 3 L21 8 L28 1 L35 8 L42 3 L39 14Z', crownFill: '#E3AE35', hair: 'M20 15 C15 19 15 26 18 31 L22 30 L22 15Z M36 15 C41 19 41 26 38 31 L34 30 L34 15Z', beard: 'M20 24 C20 36 26 41 28 41 C30 41 36 36 36 24 C34 28 31 27 28 26.5 C25 27 22 28 20 24Z M26 28.4 L30 28.4 L28 30Z', hairFill: '#8C5A33', item: 'M48 46 L48 5 M44 37 L52 37' },
+  Q: { crown: 'M18 14 L16 6 L22 9 L28 3 L34 9 L40 6 L38 14Z', crownFill: '#E3AE35', hair: 'M20 15 C13 20 13 32 17 38 L23 34 L22 15Z M36 15 C43 20 43 32 39 38 L33 34 L34 15Z', beard: '', hairFill: '#C98A2C', item: 'M8 46 L8 26 M8 26 C2 24 4 17 8 20 C12 17 14 24 8 26 M8 38 L12 35' },
+  J: { crown: 'M17 14 C16 6 23 4 30 4 C38 4 41 9 39 14Z M37 8 C43 6 47 5 50 1 C51 8 46 12 39 12Z', crownFill: '#2A4C8C', hair: 'M20 15 C15 19 14 27 17 32 C20 33 22 31 22 28 L22 15Z M36 15 C41 19 42 27 39 32 C36 33 34 31 34 28 L34 15Z', beard: '', hairFill: '#D9A441', item: 'M8 48 L8 6 L4 13 M8 6 L12 13' }
+};
+class Component extends DCLogic {
+  renderVals() {
+    const rank = String(this.props.rank ?? 'Q'), suit = this.props.suit ?? 'h', w = Number(this.props.w ?? 200), back = this.props.back === true || this.props.back === 'true';
+    const joker = rank === 'BJ' || rank === 'SJ', court = !!ART[rank];
+    const red = rank === 'BJ' || (!joker && (suit === 'h' || suit === 'd'));
+    const pips = rank === 'A' ? [{ x: 27, y: 47, s: 46, rot: 0 }] : (PIPS[rank] || []).map(([x, y]) => ({ x: x - 8.5, y: y - 8.5, s: 17, rot: y > 70 ? 180 : 0 }));
+    return {
+      w, h: Math.round(w * 1.4), k: w / 100, isBack: back, isFace: !back, isCourt: court, isJoker: joker, pips: joker ? [] : pips,
+      corners: [{ rot: 0 }, { rot: 180 }], ink: red ? '#C01F2E' : '#17191F', suitPath: joker ? '' : SUITS[suit],
+      label: joker ? 'J\nO\nK\nE\nR' : rank, squeeze: joker ? 1 : rank === '10' ? 0.78 : 0.82, rankSize: joker ? 14 : 26, rankLine: joker ? 12 : 25, track: rank === '10' ? -2.5 : 0,
+      art: { ...(ART[rank] || ART.Q), robe: red ? '#B3202A' : '#2A4C8C', panel: red ? '#2A4C8C' : '#B3202A' },
+      jk: rank === 'BJ' ? { a: '#C01F2E', b: '#2A4C8C', c: '#E3AE35' } : { a: '#2B2E36', b: '#8B8F99', c: '#E9E7E0' }
+    };
+  }
+}
+</script>
+</body>
+</html>

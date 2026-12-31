@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>结算</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>body{margin:0}a{color:#F0B45A}a:hover{color:#FFD08A}</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: linear-gradient(100deg, #3B2417, #2A180E 45%, #402818); font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #F3EEE2">
+<div style="position: absolute; inset: 22px; border-radius: 120px; background: radial-gradient(ellipse 65% 70% at 50% 42%, #256159, #174640 58%, #0B2623); box-shadow: inset 0 0 0 2px rgba(0,0,0,0.5), inset 0 10px 40px rgba(0,0,0,0.55), 0 0 0 5px #1C0F08"></div>
+<div style="position: absolute; inset: 22px; box-sizing: border-box; padding: 60px 130px 52px; display: flex; flex-direction: column; justify-content: space-between">
+<div style="display: flex; justify-content: space-between; align-items: flex-end">
+<div>
+<h1 style="margin: 0; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 64px; line-height: 1.2">守住了，升一级</h1>
+<p style="margin: 10px 0 0; font-size: 19px; line-height: 1.6; color: #D5E0D9">闲家抓到 45 分，没到 80。下一局你坐庄，打 9。</p>
+</div>
+<div style="text-align: right"><div style="font-size: 17px; color: #D5E0D9">闲家抓分</div><div style="font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 84px; line-height: 1.1; color: #F0B45A">45</div></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 18px">
+<sc-for list="{{tracks}}" as="t" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 20px"><span style="width: 120px; font-size: 18px; font-weight: 700">{{t.name}}</span>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{t.cells}}" as="c" hint-placeholder-count="13"><div style="height: 48px; border-radius: 6px; display: grid; place-items: center; font-family: 'Noto Serif SC', serif; font-weight: 700; font-size: 21px; background: {{c.bg}}; color: {{c.fg}}">{{c.v}}</div></sc-for>
+</div></div>
+</sc-for>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 14px"><span style="font-size: 18px; font-weight: 700">闲家抓的分</span>
+<div style="display: flex">
+<sc-for list="{{points}}" as="c" hint-placeholder-count="6"><div style="width: 58px"><dc-import name="Card" rank="{{c.r}}" suit="{{c.s}}" w="{{ 96 }}" hint-size="96px,134px"></dc-import></div></sc-for>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 14px"><span style="font-size: 18px; font-weight: 700">底牌</span>
+<div style="display: flex; padding-right: 38px">
+<sc-for list="{{bottom}}" as="c" hint-placeholder-count="8"><div style="width: 58px"><dc-import name="Card" rank="{{c.r}}" suit="{{c.s}}" w="{{ 96 }}" hint-size="96px,134px"></dc-import></div></sc-for>
+</div></div>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: center">
+<a href="Fair.dc.html" style="font-size: 18px; line-height: 48px">验一下这副牌</a>
+<div style="display: flex; gap: 14px">
+<a href="Main.dc.html" style="height: 52px; line-height: 52px; padding: 0 30px; border-radius: 26px; box-shadow: inset 0 0 0 1.5px #F3EEE2; color: #F3EEE2; font-size: 18px; text-decoration: none">回大厅</a>
+<a href="Shuffle.dc.html" style="height: 52px; line-height: 52px; padding: 0 40px; border-radius: 26px; background: #F0B45A; color: #23160A; font-size: 19px; font-weight: 700; text-decoration: none">下一局</a>
+</div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const parse = (t) => t.split(' ').map((x) => ({ r: x.slice(1), s: x[0] }));
+class Component extends DCLogic {
+  renderVals() {
+    const L = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+    const track = (name, now) => ({ name, cells: L.map((v, i) => i === now ? { v, bg: '#F0B45A', fg: '#23160A' } : i < now ? { v, bg: '#3F7F74', fg: '#FFFFFF' } : { v, bg: 'rgba(0,0,0,0.32)', fg: '#C6D5CD' }) });
+    return { tracks: [track('你和对家', 7), track('上家和下家', 3)], points: parse('hK h10 cK c10 d5'), bottom: parse('c4 c4 c6 d2 d4 d6 d7 d9') };
+  }
+}
+</script>
+</body>
+</html>

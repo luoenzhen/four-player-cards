@@ -1,0 +1,27 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-31T02:20:00Z"},
+  "title": "四人牌桌 · 设计图",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 900, "title": "大厅"},
+    "Shuffle.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 900, "title": "洗牌和切牌", "is_interactive": true},
+    "Fair.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 900, "title": "验牌：洗得有多乱", "is_interactive": true},
+    "Table.dc.html": {"x": 0, "y": 1240, "w": 1440, "h": 900, "title": "八十分", "is_interactive": true},
+    "TableGuandan.dc.html": {"x": 1520, "y": 1240, "w": 1440, "h": 900, "title": "掼蛋", "is_interactive": true},
+    "TableDoudizhu.dc.html": {"x": 3040, "y": 1240, "w": 1440, "h": 900, "title": "四人斗地主", "is_interactive": true},
+    "TableDaguai.dc.html": {"x": 4560, "y": 1240, "w": 1440, "h": 900, "title": "大怪路子", "is_interactive": true},
+    "Result.dc.html": {"x": 0, "y": 2480, "w": 1440, "h": 900, "title": "结算"},
+    "Phone.dc.html": {"x": 1520, "y": 2480, "w": 844, "h": 390, "title": "手机横屏"},
+    "Faces.dc.html": {"x": 2444, "y": 2480, "w": 1240, "h": 560, "title": "牌面"},
+    "Card.dc.html": {"x": 3764, "y": 2480, "w": 200, "h": 280, "title": "单张牌（组件）"}
+  },
+  "order": ["Main.dc.html", "Shuffle.dc.html", "Fair.dc.html", "Table.dc.html", "TableGuandan.dc.html", "TableDoudizhu.dc.html", "TableDaguai.dc.html", "Result.dc.html", "Phone.dc.html", "Faces.dc.html", "Card.dc.html"],
+  "notes": {
+    "t1": {"x": 0, "y": -300, "text": "开局：选玩法、洗牌、验牌", "kind": "title1", "maxW": 4480},
+    "t2": {"x": 0, "y": 940, "text": "牌桌：点手牌可以选牌和出牌", "kind": "title1", "maxW": 6000},
+    "t3": {"x": 0, "y": 2180, "text": "结算、手机和牌面", "kind": "title1", "maxW": 3964}
+  },
+  "designSystems": []
+}

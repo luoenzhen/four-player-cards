@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>大厅</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+body{margin:0}
+a{color:#F0B45A}a:hover{color:#FFD08A}
+button{font-family:inherit;cursor:pointer}
+.g{transition:background-color .15s}.g:hover{background-color:rgba(255,255,255,.06)}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; padding: 22px; background: linear-gradient(100deg, #3B2417, #2A180E 45%, #402818); font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #F3EEE2">
+<div style="position: absolute; inset: 22px; border-radius: 56px; background: radial-gradient(ellipse 75% 85% at 50% 42%, #256159, #174640 55%, #0D2C29); box-shadow: inset 0 0 0 2px rgba(0,0,0,0.5), inset 0 10px 40px rgba(0,0,0,0.55), 0 0 0 5px #1C0F08"></div>
+<svg aria-hidden="true" style="position: absolute; left: 22px; top: 22px; width: 1396px; height: 856px; border-radius: 56px; opacity: 0.16; mix-blend-mode: overlay"><filter id="feltMain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter><rect width="1396" height="856" filter="url(#feltMain)"></rect></svg>
+
+<div style="position: relative; height: 856px; box-sizing: border-box; padding: 56px 72px 48px; display: flex; flex-direction: column; justify-content: space-between">
+<div style="display: flex; justify-content: space-between; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 68px; line-height: 1.1">四人牌桌</h1>
+<p style="margin: 0; font-size: 19px; color: #CFDCD4">今晚打什么？</p>
+</div>
+<div style="display: flex; gap: 12px">
+<button style="height: 52px; padding: 0 28px; border: 0; border-radius: 26px; background: #F0B45A; color: #23160A; font-size: 18px; font-weight: 700">和电脑打</button>
+<button style="height: 52px; padding: 0 28px; border: 1.5px solid #F3EEE2; border-radius: 26px; background: transparent; color: #F3EEE2; font-size: 18px; font-weight: 500">开房间，叫三个朋友</button>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{games}}" as="g" hint-placeholder-count="5">
+<button class="g" style="position: relative; height: 470px; padding: 0 20px 22px; border: 0; border-radius: 24px; background-color: {{g.bg}}; box-shadow: {{g.ring}}; color: #F3EEE2; text-align: left; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px">
+<span style="position: absolute; left: 0; top: 0; width: 240px; height: 260px; display: block">
+<sc-for list="{{g.cards}}" as="c" hint-placeholder-count="3">
+<span style="position: absolute; display: block; left: {{c.x}}px; top: {{c.y}}px; transform: rotate({{c.rot}}deg)"><dc-import name="Card" rank="{{c.r}}" suit="{{c.s}}" w="{{g.w}}" hint-size="100px,140px"></dc-import></span>
+</sc-for>
+</span>
+<span style="font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 34px; line-height: 1.2">{{g.title}}</span>
+<span style="font-size: 16px; line-height: 1.6; color: #D5E0D9; min-height: 78px">{{g.line}}</span>
+<span style="font-size: 15px; color: #F0B45A">{{g.deck}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: #CFDCD4">
+<span>四十分和八十分都属于升级：从 2 打起，先打过 A 的一方赢</span>
+<span style="display: flex; gap: 28px"><a href="Fair.dc.html">这副牌洗得有多乱</a><a href="Faces.dc.html">换牌面</a></span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const fan = (list) => list.map(([r, s], i) => { const m = i - (list.length - 1) / 2; return { r, s, x: 69 + m * (list.length > 4 ? 17 : list.length > 3 ? 23 : 30), y: 56 + m * m * 3, rot: m * (list.length > 3 ? 6 : 8) }; });
+    const G = [
+      ['四十分', '抓 5、10、K，抓满 40 分就上台。', '升级 · 一副牌', [['5', 'h'], ['10', 's'], ['K', 'd']]],
+      ['八十分', '对子连起来是拖拉机，抓满 80 分上台。', '升级 · 两副牌', [['9', 's'], ['9', 's'], ['10', 's'], ['10', 's']]],
+      ['大怪路子', '一次出一、二、三或五张，对门一起走完才算赢。', '两副牌', [['SJ', 's'], ['BJ', 's'], ['BJ', 's']]],
+      ['斗地主', '一个地主拿 33 张，三个农民联手。', '两副牌 · 四人版', [['SJ', 's'], ['SJ', 's'], ['BJ', 's'], ['BJ', 's']]],
+      ['掼蛋', '红桃级牌逢人配，炸弹越大越响。', '两副牌', [['8', 's'], ['8', 'd'], ['8', 'c'], ['8', 's'], ['2', 'h']]]
+    ];
+    return { games: G.map(([title, line, deck, cards], i) => ({ title, line, deck, cards: fan(cards), w: 100, bg: i === 1 ? 'rgba(0,0,0,0.26)' : 'rgba(0,0,0,0.12)', ring: i === 1 ? '0 0 0 2.5px #F0B45A' : 'none' })) };
+  }
+}
+</script>
+</body>
+</html>
