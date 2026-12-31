@@ -1,5 +1,7 @@
 // 麻将牌面。万筒条和字牌的图案来自 FluffyStuff（CC0），花牌、白板和牌背在这里画。
 // 每种牌画一次：象牙白的底，图案像刻进去再上色，存成图片给所有同样的牌用。
+import { lang } from './i18n.js';
+
 const W = 60;
 const H = 80;
 const K = Math.min(4, Math.max(2.6, (globalThis.devicePixelRatio || 1) * 1.7));
@@ -40,6 +42,9 @@ function faceArt(t) {
   const ink = i < 4 ? RED : BLUE;
   return `<path d="${art.words[ch]}" transform="translate(180 32) scale(.86)" fill="${ink}"/>${PICTURE[ch]()}<g fill="${ink}">${Array.from({ length: (i % 4) + 1 }, (_, n) => `<circle cx="${44 + n * 24}" cy="66" r="8.5"/>`).join('')}</g>`;
 }
+/** 英文界面在牌角印上数字和字母，不认识汉字也能打。 */
+const corner = (t) => (lang() !== 'en' || t >= 34 ? '' : `<text x="2" y="62" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="80" fill="${t < 27 ? '#3b3a36' : ['#19328c', '#19328c', '#19328c', '#19328c', RED, GREEN, '#19328c'][t - 27]}">${t < 27 ? (t % 9) + 1 : 'ESWNRGB'[t - 27]}</text>`);
+const small = (t, body) => (lang() === 'en' && t < 34 ? `<g transform="translate(${t < 9 || t >= 27 ? 24 : 21} ${t < 9 || t >= 27 ? 46 : 54}) scale(${t < 9 || t >= 27 ? 0.88 : 0.86})">${body}</g>${corner(t)}` : body);
 const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
 const svg = (body, dy = 0, more = '') => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W * K}" height="${H * K}" viewBox="0 0 300 400"><g transform="translate(18 ${24 + dy}) scale(.88)" ${more}>${body}</g></svg>`)}`;
 const urls = new Array(42).fill('');
@@ -53,7 +58,7 @@ async function make(t) {
   l.addColorStop(1, '#efe8d6');
   g.fillStyle = l;
   g.fillRect(0, 0, c.width, c.height);
-  const im = await load(svg(faceArt(t)));
+  const im = await load(svg(small(t, faceArt(t))));
   // 刻痕：下沿一道亮、上沿一道暗，再上色
   const cut = document.createElement('canvas');
   cut.width = c.width;
@@ -78,9 +83,25 @@ async function make(t) {
   urls[t] = url;
   for (const e of document.querySelectorAll(`[data-tile="${t}"]`)) e.style.backgroundImage = `url("${url}")`;
 }
+/** 立体桌子用的一整张图：8 列 6 行，底是透明的，只有刻上去的颜色。 */
+export async function atlas() {
+  await readyArt();
+  const [w, h] = [256, 2048 / 6];
+  const c = Object.assign(document.createElement('canvas'), { width: 2048, height: 2048 });
+  const g = c.getContext('2d');
+  await Promise.all(Array.from({ length: 42 }, async (_, t) => {
+    const im = await load(svg(small(t, faceArt(t))));
+    g.drawImage(im, (t % 8) * w, Math.floor(t / 8) * h, w, h);
+  }));
+  return c;
+}
+let fetching = null;
+const readyArt = () => (fetching ||= fetch(new URL('../img/tiles.json', import.meta.url)).then((r) => r.json()).then((a) => (art = a)).catch((e) => { fetching = null; throw e; }));
+/** 换语言以后重画。 */
+export async function redrawTiles() { going = null; await readyTiles(); }
 let going = null;
 export const readyTiles = () => (going ||= (async () => {
-  art = await (await fetch(new URL('../img/tiles.json', import.meta.url))).json();
+  await readyArt();
   for (let t = 0; t < 42; t += 7) await Promise.all(Array.from({ length: 7 }, (_, i) => make(t + i)));
 })().catch((e) => { console.error(e); going = null; }));
 export function paintTile(e, t) {

@@ -234,7 +234,7 @@ export class ShengjiHand {
     for (const c of cards) this.seen.add(c.id);
     if (this.trick.length < 4) {
       this.turn = (s + 1) % 4;
-      return { forced, cards, trick: null };
+      return { forced, cards, wins: this.best.seat === s, trick: null };
     }
     const trick = { plays: this.trick, winner: this.best.seat, points: sumPoints(this.trick.flatMap((p) => p.cards)), lead: this.lead };
     if (this.attacker(trick.winner)) {
@@ -246,7 +246,7 @@ export class ShengjiHand {
     this.lead = null;
     this.turn = trick.winner;
     if (!this.hands[0].length) this.finish(trick);
-    return { forced, cards, trick };
+    return { forced, cards, wins: trick.winner === s, trick };
   }
   finish(trick) {
     this.over = true;
@@ -446,9 +446,23 @@ export function settle(decks, score) {
   return { side: 1, steps: Math.min(3, Math.floor((score - t) / (t / 2))) };
 }
 
+const unitName = (T, u) => {
+  if (u.kind === 's') return '单张 ' + rankName(u.cards[0].r);
+  if (u.kind === 'p') return '对子 ' + rankName(u.cards[0].r);
+  const rs = u.cards.filter((_, i) => i % 2 === 0).map((c) => c.r);
+  const skip = rs.every((r) => r < SJ && r !== T.level) && rs[0] < T.level && T.level < rs[rs.length - 1];
+  // 级牌有主有副，写上花色才看得出为什么相连
+  const list = u.cards.filter((_, i) => i % 2 === 0).map((c) => (c.r === T.level ? '#' + c.s : '') + rankName(c.r));
+  return `拖拉机 ${list.join('、')}` + (skip ? `（跳过级牌 ${rankName(T.level)}）` : '');
+};
+/** 领出的这手牌叫什么。不相连的几手一起出就是甩牌，要说清楚是哪几手。 */
 export function leadName(T, units) {
-  if (units.length > 1) return '甩牌';
-  const u = units[0];
-  if (u.kind === 't') return u.len + ' 连对拖拉机';
-  return (u.kind === 'p' ? '一对 ' : '单张 ') + rankName(u.cards[0].r);
+  return (units.length > 1 ? '甩牌：' : '') + units.map((u) => unitName(T, u)).join(' + ');
+}
+/** 跟的这手牌算什么。 */
+export function followName(T, lead, cards, wins) {
+  const suits = new Set(cards.map((c) => T.suitOf(c)));
+  if (wins && suits.size === 1 && lead.suit !== 'T' && suits.has('T')) return '主牌毙';
+  if (![...suits].every((s) => s === lead.suit)) return '垫牌';
+  return wins ? '压住' : '跟牌';
 }

@@ -3,6 +3,9 @@ import { chance } from './cards.js';
 import { suitOf, tileName } from './mj-tiles.js';
 import { paintTile, tileMini, readyTiles } from './mj-art.js';
 import { play as sfx } from './sound.js';
+import { tr, lang } from './i18n.js';
+import { SHORT } from './en.js';
+import * as solid from './mj-3d-gate.js';
 import { el, esc, rich, toast, SEAT, getPics } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +26,7 @@ const walls = [];
 let hand = [];
 
 export const setup = (h) => (hooks = h);
+export const again = () => (shownAsk = 0);
 export function reset() {
   V = null;
   pick = null;
@@ -36,9 +40,11 @@ export function reset() {
   $('mjmid').hidden = true;
   $('mjtip').hidden = true;
   $('mjwall').replaceChildren();
+  if (solid.ready()) solid.gl.clear();
 }
 export function render(v, fresh) {
   readyTiles();
+  solid.want(() => layout());
   V = v;
   if (fresh) { els.clear(); spot.clear(); sel.clear(); $('cards').replaceChildren(); washSeen = -1; }
   const own = v.hands[0].map(([k, t]) => ({ k, t }));
@@ -77,11 +83,17 @@ function tileEl(k) {
   return e;
 }
 /** pose：own 自己立着的，up 摊开的，down 扣着的，back 对家立着的，left / right 两边立着的。turn 0–3：转几个直角。 */
-function put(k, t, pose, turn, x, y, w, z, cls = '', alpha = 1) {
+function put(k, t, pose, turn, x, y, w, z, cls = '', alpha = 1, layer = 'P', rot = 0) {
+  if (G.gl) {
+    solid.gl.put(k, t, pose, turn, x, y, w, cls, layer, rot, alpha);
+    if (!/\bmine\b/.test(cls)) return;
+    cls += ' ghost'; // 看不见，只管点和键盘
+  }
   const e = tileEl(k);
   const c = `tile ${pose} r${turn}${cls ? ' ' + cls : ''}`;
   const move = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(w / 60).toFixed(4)})`;
   const css = move + z + '|' + alpha;
+  if (e.fresh && G.gl) e.fresh = false;
   if (e.fresh) {
     // 新出现的牌从牌墙那边过来，不从左上角飞
     e.fresh = false;
@@ -94,9 +106,9 @@ function put(k, t, pose, turn, x, y, w, z, cls = '', alpha = 1) {
     e.b.tabIndex = mine ? 0 : -1;
     if (mine) e.b.setAttribute('aria-pressed', cls.includes(' on'));
     else e.b.removeAttribute('aria-pressed');
-    e.b.setAttribute('aria-label', t >= 0 ? tileName(t) : '扣着的牌');
+    e.b.setAttribute('aria-label', tr(t >= 0 ? tileName(t) : '扣着的牌'));
   }
-  if (t >= 0 && e.t !== t) { e.t = t; paintTile(e.face, t); e.b.setAttribute('aria-label', tileName(t)); }
+  if (t >= 0 && e.t !== t) { e.t = t; paintTile(e.face, t); e.b.setAttribute('aria-label', tr(tileName(t))); }
   if (css !== e.css) {
     e.css = css;
     e.b.style.transform = move;
@@ -113,7 +125,10 @@ export function layout() {
   const H = innerHeight;
   const small = W < 900 || H < 700;
   const tall = W < H * 0.85;
-  G = { W, H, small, tall, cx: W / 2, cy: H * 0.42 };
+  G = { W, H, small, tall, cx: W / 2, cy: H * 0.42, gl: solid.ready() };
+  $('table').classList.toggle('gl', G.gl);
+  $('table').classList.toggle('deep', G.gl && !small);
+  if (G.gl) { solid.gl.begin(W, H, !small); solid.gl.noWall(); }
   $('table').classList.toggle('mjs', small);
   used.clear();
   places.length = 0;
@@ -122,18 +137,22 @@ export function layout() {
   else if (small) compact();
   else wide();
   for (const [k, e] of els) if (!used.has(k)) { e.b.remove(); els.delete(k); }
-  $('mjwall').hidden = !!V.pose || small;
+  $('mjwall').hidden = !!V.pose || small || G.gl;
   hud();
+  if (G.gl) solid.gl.end();
 }
 const used = new Set();
 const places = []; // 四家的名牌放哪
-const place = (...a) => { used.add(a[0]); put(...a); };
+const place = (...a) => { if (!G.gl || /\bmine\b/.test(a[8] || '')) used.add(a[0]); put(...a); };
+/** 大屏幕立体桌子：坐标以桌子中心为原点，一张牌宽是 1。 */
+const lay = (k, t, pose, turn, x, y, w, z, cls = '') => (G.gl && !G.small ? place(k, t, pose, turn, x, y, w, z, cls, 1, 'T') : place(k, t, pose, turn, x, y, w, z, cls));
 
 function wash() {
   const { W, H, small, tall } = G;
   const { n, by } = V.pose;
   const cy = H * (small && !tall ? 0.36 : 0.45);
   const w = small ? 24 : 42;
+  if (G.gl && !small) solid.gl.fit(100, W - 100, 14, G.barY - 40);
   if (n !== washSeen) {
     const mine = by === V.me && washSeen >= 0;
     $('table').style.setProperty('--t', '0.6s');
@@ -147,6 +166,7 @@ function wash() {
   }
   V.deck.forEach((k, i) => {
     const p = spot.get(k);
+    if (G.gl) return place(k, -1, 'down', 0, p.x, p.y, w, 10 + i, 'loose px', 1, small ? 'P' : 'T', p.rot);
     place(k, -1, 'down', 0, p.x, p.y, w, 10 + i, 'loose');
     els.get(k).face.style.transform = `rotate(${p.rot.toFixed(0)}deg)`;
   });
@@ -172,7 +192,7 @@ function ownHand() {
     mw = clamp(w * 0.6, 20, 32);
   } else {
     const room = small ? W - 24 : W - 190;
-    w = clamp(Math.min(room / (slots + 0.45 + tail * 2.42), H * (small ? 0.155 : 0.078)), small ? 26 : 34, 70);
+    w = clamp(Math.min(room / (slots + 0.45 + tail * 2.42), H * (small ? 0.155 : 0.078)), small ? 26 : 34, 100);
     mw = w * 0.76;
   }
   const h = w * TALL;
@@ -204,6 +224,7 @@ function ownHand() {
   G.barY = top - (small ? 27 : 36) - w * 0.2;
 }
 /** 一副吃碰杠，占三张牌宽，第四张叠在中间。x 是左边，y 是中线；flow 不为 0 时按座位方向摆。 */
+const put0 = (...a) => place(...a);
 function meld(m, seat, x, y, w, z) {
   const hidden = m.type === 'an';
   m.tiles.forEach((q, i) => {
@@ -211,31 +232,38 @@ function meld(m, seat, x, y, w, z) {
     const four = i === 3;
     const down = t < 0 || (hidden && !four);
     const j = four ? 1 : i;
-    const lift = four ? w * 0.2 : 0;
-    if (seat === 0) place(k, down ? -1 : t, down ? 'down' : 'up', 0, x + (j + 0.5) * w, y - lift, w * 0.985, z + i, '');
-    else if (seat === 2) place(k, down ? -1 : t, down ? 'down' : 'up', 2, x - (j + 0.5) * w, y - lift, w * 0.985, z + i, '');
-    else place(k, down ? -1 : t, down ? 'down' : 'up', seat === 1 ? 3 : 1, x, y + (seat === 1 ? -1 : 1) * (j + 0.5) * w - lift, w * 0.985, z + (seat === 1 ? 3 - i : i) + (four ? 4 : 0), '');
+    const lift = four && !G.gl ? w * 0.2 : 0;
+    const c = four ? 'top' : '';
+    const place = (...a) => (seat ? lay : put0)(...a);
+    if (seat === 0) place(k, down ? -1 : t, down ? 'down' : 'up', 0, x + (j + 0.5) * w, y - lift, w * 0.985, z + i, c);
+    else if (seat === 2) place(k, down ? -1 : t, down ? 'down' : 'up', 2, x - (j + 0.5) * w, y - lift, w * 0.985, z + i, c);
+    else place(k, down ? -1 : t, down ? 'down' : 'up', seat === 1 ? 3 : 1, x, y + (seat === 1 ? -1 : 1) * (j + 0.5) * w - lift, w * 0.985, z + (seat === 1 ? 3 - i : i) + (four ? 4 : 0), c);
   });
 }
 
 // ---------- 大屏幕 ----------
 function wide() {
   const { W } = G;
+  const D = G.gl;
   const top = 34;
   const bottom = G.barY - 30;
   const room = bottom - top;
   // 从中间往外：中间的盘 6.2u，牌河三排，牌墙，两边的手牌
-  let u = clamp(room / 19.4, 16, 46);
-  const showWall = u >= 24;
-  if (!showWall) u = clamp(room / 16.9, 16, 46);
+  let u = D ? 1 : clamp(room / 19.4, 16, 90);
+  const showWall = D || u >= 24;
+  if (!showWall) u = clamp(room / 16.9, 16, 90);
   const half = 3.1 * u;
-  const cx = W / 2;
+  const cx = D ? 0 : W / 2;
   const ow = u * 0.92;
   const deep = half + 4.15 * u; // 牌河外沿
   const wallAt = deep + (showWall ? 0.75 * u : 0);
   const handAt = wallAt + (showWall ? 0.75 : 0) * u + 0.62 * u;
-  const cy = bottom - (showWall ? deep + 1.5 * u : deep);
-  Object.assign(G, { cx, cy, u, half });
+  const slack = Math.max(0, room - (showWall ? 19.4 : 16.9) * u) / 2;
+  const cy = D ? 0 : bottom - (showWall ? deep + 1.5 * u : deep) - slack;
+  const at = D ? (x, y) => solid.gl.screenOf(x, y) : (x, y) => ({ x, y });
+  if (D) solid.gl.fit(W < 1250 ? 128 : 170, W - (W < 1250 ? 128 : 170), 12, G.barY - 38);
+  const o = at(cx, cy);
+  Object.assign(G, { cx: o.x, cy: o.y, u: D ? 38 : u, half: D ? 118 : half });
   const most = Math.max(...V.river.map((r) => r.length));
   const cols = most <= 18 ? 6 : most <= 21 ? 7 : 8;
   const r = (u * 6) / cols;
@@ -243,7 +271,7 @@ function wide() {
     const a = -3 * u + ((i % cols) + 0.5) * r;
     const b = half + 0.12 * u + (Math.floor(i / cols) + 0.5) * r * 1.37;
     const [x, y] = [[a, b], [b, -a], [-a, -b], [-b, a]][s];
-    place(k, t, 'up', [0, 3, 2, 1][s], cx + x, cy + y, r * 0.985, 200 + Math.round(y / 4) + (s === 1 ? cols - (i % cols) : i % cols), riverCls(k, t));
+    lay(k, t, 'up', [0, 3, 2, 1][s], cx + x, cy + y, r * 0.985, 200 + Math.round(y / 4) + (s === 1 ? cols - (i % cols) : i % cols), riverCls(k, t));
   }));
   if (showWall) wall(cx, cy, wallAt, u);
   // 对家
@@ -255,17 +283,18 @@ function wide() {
   back.forEach((q, i) => {
     const [k, t] = tileOf(q);
     const last = k === V.drawn[2];
-    place(k, t, t >= 0 ? 'up' : V.out[2] ? 'down' : 'back', t >= 0 ? 2 : 0, x - (i + 0.5) * ow - (last ? ow * 0.35 : 0), y2, ow * 0.985, 60 + i, '');
+    lay(k, t, t >= 0 ? 'up' : V.out[2] ? 'down' : 'back', t >= 0 ? 2 : 0, x - (i + 0.5) * ow - (last ? ow * 0.35 : 0), y2, ow * 0.985, 60 + i, '');
   });
   x -= back.length * ow + (V.drawn[2] !== null ? ow * 0.35 : 0) + u * 0.25;
   for (const m of m2) { meld(m, 2, x, y2 + 0.1 * u, u * 0.8, 60); x -= u * 0.8 * 3 + u * 0.25; }
   // 右上角有按钮，窗口窄的时候名牌往下挪
-  places[2] = W < 1250 ? { x: cx + wallAt - 0.3 * u, y: Math.max(y2 + 46, 124), at: 'left' } : { x: cx + span / 2 + 14, y: y2 - 10, at: 'left' };
+  const low = W < 1250 || lang() === 'en';
+  places[2] = low ? { x: cx + wallAt - 0.3 * u, y: Math.max(y2 + 46, 124), at: 'left' } : { x: cx + span / 2 + 14, y: y2 - 10, at: 'left' };
   // 两边
   for (const s of [1, 3]) {
     const h = V.hands[s];
     const show = V.open;
-    const pitch = show ? u * 0.8 : u * 0.6;
+    const pitch = show ? u * 0.8 : D ? ow : u * 0.6;
     const mw = u * 0.8;
     const long = h.length * pitch + (V.drawn[s] !== null ? u * 0.3 : 0) + V.melds[s].length * (mw * 3 + u * 0.2);
     const X = cx + (s === 1 ? 1 : -1) * (handAt + 0.3 * u);
@@ -276,20 +305,36 @@ function wide() {
       const last = k === V.drawn[s];
       const yy = y + d * ((i + 0.5) * pitch + (last ? u * 0.3 : 0));
       const z = 100 + (d > 0 ? i : 20 - i);
-      if (t >= 0) place(k, t, 'up', s === 1 ? 3 : 1, X, yy, mw * 0.985, z);
-      else if (V.out[s]) place(k, -1, 'down', 1, X, yy, mw * 0.8, z);
-      else place(k, -1, s === 1 ? 'right' : 'left', 0, X, yy, ow, z);
+      if (t >= 0) lay(k, t, 'up', s === 1 ? 3 : 1, X, yy, mw * 0.985, z);
+      else if (V.out[s]) lay(k, -1, 'down', 1, X, yy, D ? ow * 0.985 : mw * 0.8, z);
+      else lay(k, -1, s === 1 ? 'right' : 'left', 0, X, yy, D ? ow * 0.985 : ow, z);
     });
     y += d * (h.length * pitch + (V.drawn[s] !== null ? u * 0.3 : 0) + u * 0.2);
     for (const m of V.melds[s]) { meld(m, s, X, y, mw, 130); y += d * (mw * 3 + u * 0.2); }
     places[s] = { x: X + (s === 1 ? 1 : -1) * u * 0.95, y: cy - u, at: s === 1 ? 'left' : 'right' };
   }
-  places[0] = { x: 84, y: G.barY - 19, at: 'left' };
+  places[0] = { x: 84, y: G.barY - (D ? 0 : 19), at: 'left' };
+  if (D) {
+    // 名牌放在桌子外面，花放在各家右手边的空角上
+    const far = at(11.4, -10.4);
+    places[1] = { x: at(11.9, 0).x + 4, y: at(11.9, 0).y, at: 'left' };
+    places[2] = { x: far.x + 10, y: Math.max(far.y + 30, 126), at: 'left' };
+    places[3] = { x: at(-11.9, 0).x - 4, y: at(-11.9, 0).y, at: 'right' };
+    G.say = [at(0, 6), at(6, 0), at(0, -6), at(-6, 0)];
+    V.flowers.forEach((list, s) => list.forEach(([k, t], i) => {
+      const a = 3.55 + (i % 5) * 0.74 + 0.37;
+      const b = 3.4 + Math.floor(i / 5) * 1.02 + 0.5;
+      const [x, y] = [[a, b], [b, -a], [-a, -b], [-b, a]][s];
+      lay(k, t, 'up', [0, 3, 2, 1][s], x, y, 0.72, 0, '');
+    }));
+    if (V.extra) V.extra.tiles.forEach(([k, t], i, a) => lay(k, t, 'up', 0, (i - (a.length - 1) / 2) * 1.5, 0, 1.4, 0, 'fresh high'));
+    return;
+  }
   // 花
   const fw = clamp(u * 0.7, 18, 28);
   const lines = Math.max(0, Math.ceil(V.flowers[0].length / 8) - 1);
   blooms(0, 84, G.barY - 52 - fw - lines * fw * 1.42, fw, 8, 1);
-  blooms(2, Math.max(places[2].x, cx + wallAt - 0.3 * u), places[2].y + (W < 1250 ? 24 : 50), fw, 5, 1);
+  blooms(2, Math.max(places[2].x, cx + wallAt - 0.3 * u), places[2].y + (low ? 24 : 50), fw, 5, 1);
   for (const s of [1, 3]) blooms(s, places[s].x, places[s].y + 50, fw, 4, s === 1 ? 1 : -1);
   extra(cx, cy, u * 1.5);
 }
@@ -310,7 +355,7 @@ function wall(cx, cy, at, u) {
   const stacks = all / 2;
   const len = [0, 1, 2, 3].map((s) => Math.floor(stacks / 4) + ((s + V.me) % 2 === 0 && stacks % 4 ? 1 : 0));
   const w = Math.min(u * 0.74, ((at + 0.35 * u) * 2 - 1.1 * u) / Math.max(...len));
-  if (box.children.length !== stacks) box.replaceChildren(...Array.from({ length: stacks }, () => el('i')));
+  if (!G.gl && box.children.length !== stacks) box.replaceChildren(...Array.from({ length: stacks }, () => el('i')));
   // 顺着抓牌的方向数：自己、上家、对家、下家，每家从右手边数起
   const ring = [];
   for (const s of [0, 3, 2, 1]) for (let i = 0; i < len[s]; i++) ring.push([s, i]);
@@ -324,6 +369,7 @@ function wall(cx, cy, at, u) {
     const have = Math.max(0, 2 - front - rear);
     const a = ((len[s] - 1) / 2 - i) * w;
     const [x, y] = [[a, at], [at, -a], [-a, -at], [-at, a]][s];
+    if (G.gl) return solid.gl.stack(cx + x, cy + y, s % 2, have, w, p === Math.min(stacks - 1, Math.floor(taken / 2)));
     const c = `s${s % 2} n${have}`;
     if (e.className !== c) e.className = c;
     const css = `translate(${(cx + x).toFixed(1)}px,${(cy + y).toFixed(1)}px) scale(${(w / 60).toFixed(4)})`;
@@ -344,8 +390,8 @@ function compact() {
   let B;
   if (tall) {
     const ownM = V.melds[0].length || V.flowers[0].length;
-    const top = 58;
-    for (let u = 36; u >= 13; u -= 0.5) {
+    const top = 66;
+    for (let u = 46; u >= 13; u -= 0.5) {
       const m = clamp(u * 0.72, 15, 24);
       const wideCols = Math.floor((W - pad * 2) / u);
       const sideW = (W - mids - pad * 2) / 2;
@@ -360,8 +406,9 @@ function compact() {
       if (sum <= bottom - top) { B.slack = bottom - top - sum; break; }
     }
     const { u, m, wideCols, sideCols, sideW, h2, mid, h0 } = B;
-    const g = (B.slack || 0) / 3;
-    let y = top + g * 0.4;
+    // 多出来的地方上下平分，整张桌子在正中间
+    const g = Math.min((B.slack || 0) / 3, 30);
+    let y = top + ((B.slack || 0) - g * 2) / 2;
     places[2] = { x: W / 2, y: y + 14, at: 'mid' };
     let yy = y + 30;
     yy += strips(2, pad, yy, W - 2 * pad, m, true);
@@ -385,7 +432,7 @@ function compact() {
     const side = W * 0.29;
     const midW = W - side * 2 - pad * 4;
     const ownF = V.flowers[0].length;
-    for (let u = 34; u >= 12; u -= 0.5) {
+    for (let u = 40; u >= 12; u -= 0.5) {
       const m = clamp(u * 0.72, 13, 20);
       const cols = Math.floor(midW / u);
       const sideCols = Math.floor(side / u);
@@ -473,13 +520,13 @@ function hud() {
   const seats = $('seats');
   if (seats.children.length !== 4) seats.replaceChildren(...[0, 1, 2, 3].map(() => el('div', 'seat')));
   const says = $('says');
-  if (says.children.length !== 4) says.replaceChildren(...[0, 1, 2, 3].map(() => el('div', 'say')));
+  if (says.children.length < 4) says.replaceChildren(...[0, 1, 2, 3].map(() => el('div', 'say')));
   const pics = getPics();
   [0, 1, 2, 3].forEach((s) => {
     const d = seats.children[s];
-    const name = s && V.names?.[s] ? esc(V.names[s]) : SEAT[s];
-    const wind = V.dealer >= 0 ? WIND[(s - V.dealer + 4) % 4] : '·';
-    const bits = [V.dealer === s ? '庄' : '', V.que[s] >= 0 ? '缺' + '万筒条'[V.que[s]] : '', V.lock[s] ? (V.game === 'shanghai' ? '敲了' : '开过杠') : '', V.out[s] ? (small ? '已胡' : esc(V.out[s])) : '', V.tags?.[s] ? esc(V.tags[s]) : ''].filter(Boolean).join(' ');
+    const name = s && V.names?.[s] ? esc(V.names[s]) : tr(SEAT[s]);
+    const wind = V.dealer >= 0 ? tr(WIND[(s - V.dealer + 4) % 4]) : '·';
+    const bits = [V.dealer === s ? '庄' : '', V.que[s] >= 0 ? '缺' + '万筒条'[V.que[s]] : '', V.lock[s] ? (V.game === 'shanghai' ? '敲了' : '开过杠') : '', V.out[s] ? (small ? '已胡' : esc(V.out[s])) : '', V.tags?.[s] ? esc(V.tags[s]) : ''].filter(Boolean).map((x) => (lang() === 'en' && W < 1250 && SHORT[x]) || tr(x)).join(lang() === 'en' ? ', ' : ' ');
     const p = V.points[s];
     const pic = pics[(V.me + s) % 4];
     const html = `<em${pic ? ' class="pic"' : ''}>${pic ? '' : wind}</em><strong>${name}</strong><b class="pt">${p > 0 ? '+' : ''}${p}</b>${bits ? `<span>${bits}</span>` : ''}`;
@@ -491,14 +538,16 @@ function hud() {
     d.hidden = !!V.pose || !at || !!at.hide;
     if (!at) return;
     const st = d.style;
-    st.left = at.x + 'px';
+    // 名牌太长也不出屏幕
+    const wide = d.offsetWidth;
+    st.left = (at.at === 'left' ? Math.min(at.x, W - wide - 10) : at.at === 'right' ? Math.max(at.x, wide + 10) : at.x) + 'px';
     st.right = '';
     st.top = at.y - (small ? 14 : 19) + 'px';
     st.transform = at.at === 'mid' ? 'translateX(-50%)' : at.at === 'right' ? 'translateX(-100%)' : 'none';
     const q = says.children[s];
     setHtml(q, rich(V.says[s]));
     const mid = small ? (tall ? [[W / 2, G.barY - 60], [W * 0.78, cy + 10], [W / 2, places[2].y + 60], [W * 0.22, cy + 10]] : [[W / 2, G.barY - 50], [W * 0.84, H * 0.42], [W / 2, 62], [W * 0.16, H * 0.42]])[s]
-      : [[cx, cy + G.half + G.u * 2.2], [cx + G.half + G.u * 2.2, cy], [cx, cy - G.half - G.u * 2.2], [cx - G.half - G.u * 2.2, cy]][s];
+      : G.say ? [G.say[s].x, G.say[s].y] : [[cx, cy + G.half + G.u * 2.2], [cx + G.half + G.u * 2.2, cy], [cx, cy - G.half - G.u * 2.2], [cx - G.half - G.u * 2.2, cy]][s];
     q.style.left = mid[0] + 'px';
     q.style.top = mid[1] + 'px';
   });
@@ -508,12 +557,16 @@ function hud() {
   m.hidden = !!V.pose || !!V.extra;
   const left = Math.max(0, V.wall.left - V.wall.keep);
   const dice = V.dice ? `<div class="dice">${V.dice.map((n) => `<i class="d${n}">${'<s></s>'.repeat(n)}</i>`).join('')}</div>` : '';
-  const winds = V.dealer >= 0 ? [0, 1, 2, 3].map((s) => `<u class="w${s}${V.now === s ? ' now' : ''}">${WIND[(s - V.dealer + 4) % 4]}</u>`).join('') : '';
-  setHtml(m, `${winds}<div class="core">${V.round >= 0 ? `<span>${WIND[V.round]}风圈</span>` : ''}<strong>${left}</strong><span>张没摸</span>${small ? '' : dice}</div>`);
+  const winds = V.dealer >= 0 ? [0, 1, 2, 3].map((s) => `<u class="w${s}${V.now === s ? ' now' : ''}">${tr(WIND[(s - V.dealer + 4) % 4])}</u>`).join('') : '';
+  setHtml(m, `${winds}<div class="core">${V.round >= 0 ? `<span>${tr(WIND[V.round] + '风圈')}</span>` : ''}<strong>${left}</strong><span>${tr('张没摸')}</span>${small ? '' : dice}</div>`);
   m.classList.toggle('flat', small && !tall);
+  if (G.gl) {
+    if (small) solid.gl.middle(cx, cy);
+    else solid.gl.console3d({ show: !m.hidden, left, winds: V.dealer >= 0 ? [0, 1, 2, 3].map((s) => tr(WIND[(s - V.dealer + 4) % 4])) : [], now: V.now, round: V.round >= 0 ? tr(WIND[V.round] + '风圈') : '', word: tr('张没摸'), dice: V.dice, rollKey: V.hid + ':' + V.dice });
+  }
   const [mw, mh] = small ? G.mid || [72, 84] : [G.half * 2 - 6, G.half * 2 - 6];
   Object.assign(m.style, { left: cx + 'px', top: cy + 'px', width: mw + 'px', height: mh + 'px', fontSize: (small ? 13 : clamp(G.u * 0.42, 12, 18)) + 'px' });
-  const info = `<b class="t">${esc(hooks.title(V.game))}</b>` + (small ? V.info.slice(-1) : V.info).map(([k, v]) => `<div><i>${rich(k)}</i><strong>${rich(v)}</strong></div>`).join('') + (small && !V.pose ? `<div><i>我的分</i><strong>${V.points[0]}</strong></div>` : '');
+  const info = `<b class="t">${esc(tr(hooks.title(V.game)))}</b>` + (small ? V.info.slice(-1) : V.info).map(([k, v]) => `<div><i>${rich(k)}</i><strong>${rich(v)}</strong></div>`).join('') + (small && !V.pose ? `<div><i>${tr('我的分')}</i><strong>${V.points[0]}</strong></div>` : '');
   setHtml($('info'), info);
   $('score').replaceChildren();
   delete $('score').dataset.h;
@@ -535,21 +588,21 @@ function tips() {
     list = V.ask.tips?.find(([q]) => q === t)?.[1];
     head = '打这张听';
   } else if (!V.ask || V.ask.mode === 'claim' || V.lock[0]) list = V.waits;
-  const key = JSON.stringify([list, head, G.small]);
+  const key = JSON.stringify([list, head, G.small, lang()]);
   if (box.dataset.k !== key) {
     box.dataset.k = key;
     box.replaceChildren();
     if (list?.length) {
-      box.append(el('span', '', head));
+      box.append(el('span', '', tr(head)));
       const w = G.small ? 20 : 28;
       const cap = G.small ? 5 : 9;
       for (const [t, n, why] of list.slice(0, cap)) {
         const g = el('span', 'wait');
-        g.append(tileMini(t, w), el('span', '', `<b>${n} 张</b>${why && !G.small ? `<br>${esc(why)}` : ''}`));
+        g.append(tileMini(t, w), el('span', '', `<b>${lang() === 'en' ? '×' + n : n + ' 张'}</b>${why && !G.small ? `<br>${esc(tr(why))}` : ''}`));
         if (!n) g.classList.add('none');
         box.append(g);
       }
-      if (list.length > cap) box.append(el('span', '', `共 ${list.length} 种`));
+      if (list.length > cap) box.append(el('span', '', tr(`共 ${list.length} 种`)));
     }
   }
   const flat = G.small && !G.tall; // 横着的手机放在按钮左边
@@ -592,7 +645,7 @@ function present(a) {
     const first = () => hand.find((x) => sel.has(x.k));
     pick = { max: 3, dim: (x) => sel.size > 0 && suitOf(x.t) !== suitOf(first().t) && !sel.has(x.k) };
     const go = button('换这三张', () => { if (sel.size === 3) done([...sel]); else toast('选同一门的三张'); }, true);
-    pick.changed = () => { go.disabled = sel.size !== 3; go.textContent = sel.size === 3 ? '换这三张' : `选了 ${sel.size} 张`; };
+    pick.changed = () => { go.disabled = sel.size !== 3; go.textContent = tr(sel.size === 3 ? '换这三张' : `选了 ${sel.size} 张`); };
     bar(button('提示', () => { sel = new Set(a.hint); sfx.pick(); layout(); pick.changed(); }), go);
     pick.changed();
     return;
@@ -617,7 +670,7 @@ function present(a) {
     const [k] = sel;
     const t = hand.find((x) => x.k === k)?.t;
     go.disabled = t === undefined;
-    go.textContent = t === undefined ? (ready ? '选一张敲' : '打出') : (ready ? '敲，打' : '打') + tileName(t);
+    go.textContent = tr(t === undefined ? (ready ? '选一张敲' : '打出') : (ready ? '敲，打' : '打') + tileName(t));
   };
   if (locked) return bar(a.hu && button('胡 ' + a.hu, () => done(['hu']), true), button('不胡，打出去', () => done(['drop', a.ok[0]])));
   bar(
@@ -648,9 +701,10 @@ function tap(k) {
 }
 let hold = null;
 const box = $('cards');
+$('table').addEventListener('pointerdown', (e) => { if (G?.gl && V?.pose?.kind === 'wash' && e.target.id === 'mjgl') hold = { x: e.clientX, y: e.clientY, moved: false }; });
 box.addEventListener('pointerdown', (e) => {
   if (e.button || V?.kind !== 'mj') return;
-  if (V.pose?.kind === 'wash') { if (e.target.closest('.tile.loose')) hold = { x: e.clientX, y: e.clientY, moved: false }; return; }
+  if (V.pose?.kind === 'wash') { if (G.gl || e.target.closest('.tile.loose')) hold = { x: e.clientX, y: e.clientY, moved: false }; return; }
   const b = e.target.closest('.tile.mine');
   if (!b) return;
   e.preventDefault();

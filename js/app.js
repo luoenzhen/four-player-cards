@@ -1,7 +1,10 @@
 import { newDeck, shuffle, riffle, rankName } from './cards.js';
 import * as cards from './table.js';
 import { MjTable, freshMj, goodMj } from './mj-table.js';
-import { tileMini } from './mj-art.js';
+import { tileMini, redrawTiles } from './mj-art.js';
+import * as solid from './mj-3d-gate.js';
+import { tr, lang, setLang, guess, localize, LANGS } from './i18n.js';
+import { RULES_EN } from './en.js';
 import * as view from './view.js';
 import { el, esc, minis, known, rich, toast } from './view.js';
 import { mini, useDeck } from './art.js';
@@ -19,13 +22,15 @@ const alone = (id) => isMj(id) || id === 'doudizhu'; // 各打各的，没有搭
 
 // ---------- 存档 ----------
 const KEY = 'four-player-cards';
-const save = { speed: 1, sound: true, quick: false, name: '', token: '', match: {} };
+const save = { speed: 1, sound: true, quick: false, name: '', token: '', lang: '', flat: false, match: {} };
 // 存档坏了也不能让页面打不开：每一项单独检查，不对就用默认的。
 try {
   const old = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
   if ([0, 1, 2].includes(old.speed)) save.speed = old.speed;
   if (typeof old.sound === 'boolean') save.sound = old.sound;
   if (typeof old.quick === 'boolean') save.quick = old.quick;
+  if (['zh', 'en'].includes(old.lang)) save.lang = old.lang;
+  if (typeof old.flat === 'boolean') save.flat = old.flat;
   if (typeof old.name === 'string') save.name = old.name.slice(0, 8);
   if (typeof old.token === 'string') save.token = old.token.slice(0, 40);
   for (const id of Object.keys(GAMES)) if (goodMatch(id, old.match?.[id])) save.match[id] = old.match[id];
@@ -33,6 +38,26 @@ try {
 save.token ||= [...crypto.getRandomValues(new Uint32Array(3))].map((x) => x.toString(36)).join('');
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 存不了就只在这次有效 */ } };
 sound.on = save.sound;
+solid.setFlat(save.flat);
+{
+  const asked = new URLSearchParams(location.search).get('lang');
+  setLang(['zh', 'en'].includes(asked) ? asked : save.lang || guess());
+}
+// 大厅、房间、弹窗里的字一出现就换成现在的语言
+localize(document.body);
+title();
+const watch = new MutationObserver((list) => { for (const n of new Set(list.map((m) => (m.target.nodeType === 1 ? m.target : m.target.parentElement)))) if (n) localize(n); });
+for (const id of ['lobby', 'room', 'dlgbody']) watch.observe($(id), { childList: true, characterData: true, subtree: true });
+function useLang(l) {
+  save.lang = l;
+  store();
+  setLang(l);
+  localize(document.body);
+  title();
+  redrawTiles();
+  solid.repaint();
+  view.refresh();
+}
 
 let auto = false;
 let table = null; // 单机或房主手里的牌桌
@@ -43,8 +68,9 @@ const cleanName = (t) => String(t || '').replace(/[\u0000-\u001f\u200b-\u200f\u2
 
 function screen(name) {
   for (const s of ['lobby', 'room', 'table']) $(s).hidden = s !== name;
-  document.title = name === 'table' && view.current() ? GAMES[view.current().game].title + '，四人牌桌' : '四人牌桌';
+  title();
 }
+function title() { document.title = tr(!$('table').hidden && view.current() ? GAMES[view.current().game].title + '，四人牌桌' : '四人牌桌'); }
 
 // ---------- 单机 ----------
 function solo(id) {
@@ -247,7 +273,7 @@ function drawRoom() {
   if (broker) url.searchParams.set('broker', broker);
   $('invite').onclick = async () => {
     try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: '四人牌桌', text: `来打牌，房号 ${code}`, url: url.href });
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: tr('四人牌桌'), text: tr(`来打牌，房号 ${code}`), url: url.href });
       else { await navigator.clipboard.writeText(url.href); toast('邀请链接复制好了，发给朋友就行'); }
     } catch (e) { if (e.name !== 'AbortError') dialog([el('h2', '', '邀请链接'), el('p', '', esc(url.href)), rowEnd(act('关闭', shut, true))]); }
   };
@@ -438,7 +464,7 @@ function showRules(id) {
   const body = el('div');
   const draw = () => {
     tabs.replaceChildren(...Object.keys(GAMES).map((k) => { const b = el('button', '', GAMES[k].title); b.setAttribute('aria-pressed', k === now); b.onclick = () => { now = k; draw(); }; return b; }));
-    body.innerHTML = RULES[now].map(([h, list]) => `<h3>${h}</h3><ul>${list.map((x) => `<li>${x}</li>`).join('')}</ul><br>`).join('');
+    body.innerHTML = (lang() === 'en' ? RULES_EN : RULES)[now].map(([h, list]) => `<h3>${h}</h3><ul>${list.map((x) => `<li>${x}</li>`).join('')}</ul><br>`).join('');
   };
   draw();
   dialog([el('h2', '', '规则'), tabs, body, el('p', '', '各地各桌的算法常有出入，这里按上面写的算。'), rowEnd(act('知道了', shut, true))]);
@@ -459,11 +485,13 @@ function showSettings() {
     return r;
   };
   const nodes = [el('h2', '', '设置')];
+  nodes.push(line('语言', LANGS, lang, (v) => { useLang(v); showSettings(); }));
   if (!guest) {
     nodes.push(line('出牌快慢', [['慢', 0], ['正常', 1], ['快', 2]], () => save.speed, (v) => (save.speed = v)),
       line('搓牌、洗牌', [['自己来', false], ['跳过动画', true]], () => save.quick, (v) => (save.quick = v)));
   }
   nodes.push(line('声音', [['开', true], ['关', false]], () => save.sound, (v) => { save.sound = sound.on = v; }));
+  if (!view.current() || isMj(view.current().game)) nodes.push(solid.broken() ? el('div', 'set', '<span>麻将桌</span><span>这台机器跑不动立体的桌子</span>') : line('麻将桌', [['立体', false], ['平面', true]], () => save.flat, (v) => { save.flat = v; solid.setFlat(v); }));
   if (view.current()) nodes.push(line('托管，电脑替你打', [['开', true], ['关', false]], () => auto, setAuto));
   else if (!room && !guest) nodes.push(rowEnd(act('清掉所有进度', () => { save.match = {}; store(); drawLobby(); shut(); toast('进度清掉了，都从头打起'); })));
   nodes.push(rowEnd(act('换上自己的照片', () => OPEN.photos()), act('好了', shut, true)));
@@ -506,7 +534,7 @@ photos.setup({
   }
 });
 useDeck(photos.album.faces);
-const OPEN = { photos: () => photos.open(!!guest), fair: () => showFair(), rules: () => showRules(view.current()?.game || room?.game), settings: showSettings, open: askOpen, join: () => askJoin(), last: showLast, leave: confirmLeave };
+const OPEN = { photos: () => photos.open(!!guest), fair: () => showFair(), rules: () => showRules(view.current()?.game || room?.game), settings: showSettings, open: askOpen, join: () => askJoin(), last: showLast, leave: confirmLeave, lang: () => useLang(lang() === 'en' ? 'zh' : 'en') };
 document.addEventListener('click', (e) => { const k = e.target.closest?.('[data-open]')?.dataset.open; if (k) OPEN[k](); });
 
 // ---------- 大厅 ----------

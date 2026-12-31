@@ -92,13 +92,26 @@ const TYPE_NAME = {
   bomb: '炸弹', sflush: '同花顺', rocket: '天王炸', pairs: '连对', plane: '飞机', wings: '飞机带对', flush: '同花',
   four: '四带一', five: '五根'
 };
+const RUNS = new Set(['straight', 'sflush', 'tube', 'plate', 'pairs', 'plane', 'wings']);
+/** 桌上每一手旁边写的说明：是什么牌型，百搭当了什么。 */
+export function playLabel(R, p) {
+  const wild = p.cards.filter(R.isWild).length;
+  const as = [];
+  if (wild && p.cards.length > 1 && p.need) {
+    const n = {};
+    for (const c of p.cards) if (!R.isWild(c)) n[c.r] = (n[c.r] || 0) + 1;
+    for (const [r, k] of p.need) for (let i = Math.min(n[r] || 0, k); i < k; i++) as.push(rankName(r));
+    if (as.length > wild) as.length = 0;
+  }
+  return playName(R, p) + (as.length ? `（百搭当 ${as.join('、')}）` : '');
+}
 export function playName(R, p) {
   const r = p.type === 'four' || p.type === 'five' || p.type === 'full' || p.type === 'bomb' ? rankName(p.rank) : '';
   if (p.type === 'four') return `四带一 ${r}`;
   if (p.type === 'five') return `五根 ${r}`;
   if (p.type === 'full') return `${R.id === 'daguai' ? '葫芦' : '三带二'} ${r}`;
   if (p.type === 'bomb') return `${p.cards.length} 个 ${r} 炸弹`;
-  if (p.type === 'straight' || p.type === 'sflush') return `${TYPE_NAME[p.type]}到 ${rankName(p.key)}`;
+  if (RUNS.has(p.type)) return `${TYPE_NAME[p.type]} ${rankName(p.need[0][0])}–${rankName(p.need[p.need.length - 1][0])}`;
   if (p.type === 'single') return '单张 ' + rankName(p.rank);
   if (p.type === 'pair') return '一对 ' + rankName(p.rank);
   if (p.type === 'triple') return '三张 ' + rankName(p.rank);
@@ -106,7 +119,7 @@ export function playName(R, p) {
 }
 
 const asPlay = (sh, cards) => ({
-  type: sh.type, group: sh.group, bomb: sh.bomb, tier: sh.tier, key: sh.key, sub: sh.sub || 0, rank: sh.need ? sh.need[0][0] : 0, cards
+  type: sh.type, group: sh.group, bomb: sh.bomb, tier: sh.tier, key: sh.key, sub: sh.sub || 0, rank: sh.need ? sh.need[0][0] : 0, need: sh.need, cards
 });
 
 export function beats(a, b) {
@@ -175,12 +188,24 @@ export function resolve(R, cards, prev) {
   return (prev ? all.find((p) => beats(p, prev)) : all[0]) || null;
 }
 
-/** 手里能出的牌（同样效果的只列一种）。带百搭的一律按能算到的最大牌型。 */
+/** 手里能出的牌（同样效果的只列一种）。一律按能算到的最大牌型。 */
 export function options(R, hand, prev) {
   const seen = new Set();
   const out = [];
-  for (const p of build(R, hand, prev)) {
-    const q = p.cards.some(R.isWild) && p.cards.length > 1 ? resolve(R, p.cards, prev) : p;
+  const list = build(R, hand, prev);
+  // 顺子碰巧凑成一门花色就成了同花顺；手里有别的花色可换，就再列一手真正的顺子
+  for (const p of list.slice()) {
+    if (p.type !== 'straight') continue;
+    const real = p.cards.filter((c) => !R.isWild(c));
+    if (new Set(real.map((c) => c.s)).size !== 1) continue;
+    const used = new Set(p.cards);
+    for (const c of real) {
+      const other = hand.find((x) => x.r === c.r && x.s !== c.s && !used.has(x) && !R.isWild(x));
+      if (other) { list.push({ ...p, cards: p.cards.map((x) => (x === c ? other : x)) }); break; }
+    }
+  }
+  for (const p of list) {
+    const q = p.cards.length > 1 ? resolve(R, p.cards, prev) : p;
     const id = q.type + q.key + '/' + q.sub + '/' + q.cards.length + '/' + q.cards.filter(R.isWild).map((c) => c.r).sort().join();
     if (!seen.has(id)) { seen.add(id); out.push(q); }
   }

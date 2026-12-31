@@ -376,3 +376,22 @@ th { font-weight: 500; color: #bfd0c7; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .tile { transition-duration: 0.01s; } }
 
 #table.mj [data-open='last'] { display: none; }
+
+/* ---------- 立体的麻将桌 ---------- */
+#mjgl { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.gl .tile.ghost { background: none; box-shadow: none; filter: none; }
+.gl .tile.ghost .tface { display: none; }
+.deep #mjmid { opacity: 0; pointer-events: none; }
+#table:not(.mj) #mjgl, #table:not(.gl) #mjgl { display: none; }
+
+html[lang='en'] .lang [lang='en'], html:not([lang='en']) .lang [lang='zh'] { display: none; }
+html[lang='en'] { --sans: 'Noto Sans SC', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+html[lang='en'] .game b { font-size: 25px; }
+html[lang='en'] .tiles .game b { font-size: 22px; }
+@media (min-width: 900px) and (min-height: 700px) { html[lang='en'] .shelf:not(.tiles) .game { min-height: 366px; } html[lang='en'] .shelf:not(.tiles) .line { min-height: 4.8em; } }
+.deep #info { text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, 0.8); }
+
+/* 每一手牌是什么牌型 */
+.kind { position: absolute; z-index: 560; padding: 3px 11px; border-radius: 99px; background: rgba(8, 20, 18, 0.92); color: var(--cream); font-size: 14px; line-height: 1.4; width: max-content; max-width: min(46vw, 420px); text-align: center; pointer-events: none; }
+@media (max-width: 899px), (max-height: 699px) { .kind { font-size: 12px; padding: 1px 8px; } }
+.mj .say:not(:empty) { padding: 1px 16px 3px; border-radius: 99px; background: rgba(8, 20, 18, 0.86); }

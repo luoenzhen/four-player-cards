@@ -1,12 +1,14 @@
 // 画面：只按收到的 view 摆牌、显示文字、收集玩家的操作。单机、房主、客人用的都是这一份。
 
 import { chance, cardName, SUIT_NAME } from './cards.js';
-import { makeRules, resolve, playName } from './climb.js';
-import { Trump, checkFollow, split } from './shengji.js';
+import { makeRules, resolve, playLabel } from './climb.js';
+import { rule, sameKind } from './judge.js';
+import { Trump, checkFollow, split, leadName } from './shengji.js';
 import { paintFace, mini, suitIcon } from './art.js';
 import { play as sfx } from './sound.js';
 import { GAMES } from './texts.js';
 import * as mj from './mj-view.js';
+import { tr, lang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 export const SEAT = ['你', '下家', '对家', '上家'];
@@ -56,16 +58,18 @@ let picsAt = 0;
 /** 四个座位的头像（按真实座位号），没有就空着。 */
 export function setPics(list) { pics = list; picsAt++; if (V) layout(); }
 export const current = () => V;
+/** 换了语言：按钮和文字重出一遍。 */
+export function refresh() { if (!V) return; shownAsk = 0; shownOffers = ''; mj.again(); render(V); }
 export const getPics = () => pics;
 
 /** 把 @座位 和 #花色 换成这个玩家看到的说法。 */
 export function rich(t, me = V?.me ?? 0, names = V?.names) {
-  return String(t ?? '').split(/( ?@[0-3] ?|#[shcd])/).map((p) => {
+  return tr(String(t ?? '')).split(/( ?@[0-3] ?|#[shcd])/).map((p) => {
     const at = /^ ?@([0-3]) ?$/.exec(p);
     if (at) {
       const r = (Number(at[1]) - me + 4) % 4;
-      const name = r && names?.[r] ? esc(names[r]) : SEAT[r];
-      return /^[\x20-\x7e]+$/.test(name) ? p.replace(/@[0-3]/, () => name) : name;
+      const name = r && names?.[r] ? esc(names[r]) : tr(SEAT[r]);
+      return lang() === 'en' || /^[\x20-\x7e]+$/.test(name) ? p.replace(/@[0-3]/, () => name) : name;
     }
     if (/^#[shcd]$/.test(p)) return suitIcon(p[1]);
     return esc(p);
@@ -194,7 +198,7 @@ function put(c, x, y, rot, k, z, cls, alpha = 1) {
     e.b.className = 'card ' + cls;
     const mine = cls.includes('mine');
     e.b.tabIndex = mine ? 0 : -1;
-    e.b.setAttribute('aria-label', cls.includes('up') && e.name ? e.name : '牌背');
+    e.b.setAttribute('aria-label', tr(cls.includes('up') && e.name ? e.name : '牌背'));
     if (mine) e.b.setAttribute('aria-pressed', cls.includes(' on'));
     else e.b.removeAttribute('aria-pressed');
   }
@@ -353,14 +357,14 @@ function hud() {
   const box = $('seats');
   if (box.children.length !== 4) box.replaceChildren(...[0, 1, 2, 3].map(() => el('div', 'seat')));
   const says = $('says');
-  if (says.children.length !== 4) says.replaceChildren(...[0, 1, 2, 3].map(() => el('div', 'say')));
+  if (says.children.length !== 8) says.replaceChildren(...[0, 1, 2, 3].map(() => el('div', 'say')), ...[0, 1, 2, 3].map(() => el('div', 'kind')));
   const ps = playSpots();
   [0, 1, 2, 3].forEach((s) => {
     const d = box.children[s];
     const n = V.hands[s].length;
-    const name = s && V.names?.[s] ? esc(V.names[s]) : SEAT[s];
-    const bits = [esc(V.notes[s]), V.tags?.[s] ? esc(V.tags[s]) : '', s && n && !V.pose ? n + ' 张' : ''].filter(Boolean).join('，');
-    const html = `<em>${WIND[s]}</em><strong>${name}</strong>${bits ? `<span>${bits}</span>` : ''}`;
+    const name = s && V.names?.[s] ? esc(V.names[s]) : tr(SEAT[s]);
+    const bits = [esc(tr(V.notes[s])), V.tags?.[s] ? esc(tr(V.tags[s])) : '', s && n && !V.pose ? tr(n + ' 张') : ''].filter(Boolean).join(lang() === 'en' ? ', ' : '，');
+    const html = `<em>${tr(WIND[s])}</em><strong>${name}</strong>${bits ? `<span>${bits}</span>` : ''}`;
     const key = html + picsAt;
     if (d.dataset.h !== key) {
       d.dataset.h = key;
@@ -384,8 +388,17 @@ function hud() {
     if (q.dataset.h !== t) { q.dataset.h = t; q.innerHTML = t; }
     q.style.left = ps[s].x + ps[s].dir * (small ? 50 : 90) + 'px';
     q.style.top = ps[s].y + (small && !tall && s % 2 ? 14 : 0) + 'px';
+    // 每一手牌下面写清楚是什么牌型
+    const w = says.children[s + 4];
+    const label = V.plays[s].length && !V.pose ? rich(V.kinds?.[s] || '') : '';
+    if (w.dataset.h !== label) { w.dataset.h = label; w.innerHTML = label; }
+    w.hidden = !label;
+    const mine = ps[s].dir;
+    w.style.left = ps[s].x + 'px';
+    w.style.top = ps[s].y + ph / 2 + (small ? 1 : 4) + 'px';
+    w.style.transform = mine === 0 ? 'translate(-50%, -50%)' : mine > 0 ? 'translate(0, -50%)' : 'translate(-100%, -50%)';
   });
-  const info = `<b class="t">${GAMES[V.game].title}</b>` + V.info.map(([k, v]) => `<div><i>${rich(k)}</i><strong>${rich(v)}</strong></div>`).join('');
+  const info = `<b class="t">${tr(GAMES[V.game].title)}</b>` + V.info.map(([k, v]) => `<div><i>${rich(k)}</i><strong>${rich(v)}</strong></div>`).join('');
   if ($('info').dataset.h !== info) { $('info').dataset.h = info; $('info').innerHTML = info; }
   const key = JSON.stringify([V.score, V.strip]);
   if ($('score').dataset.h !== key) {
@@ -428,8 +441,8 @@ function present(a) {
     bar.max = V.deck.length - 5;
     bar.value = a.at;
     let at = a.at;
-    $('cutnum').textContent = at + ' 张';
-    bar.oninput = () => { at = cutAt = Number(bar.value); $('cutnum').textContent = at + ' 张'; layout(); };
+    $('cutnum').textContent = tr(at + ' 张');
+    bar.oninput = () => { at = cutAt = Number(bar.value); $('cutnum').textContent = tr(at + ' 张'); layout(); };
     $('cutbar').hidden = false;
     buttons([['切好了，发牌', () => done(at), true]]);
     return;
@@ -443,12 +456,18 @@ function present(a) {
     const prev = a.prev && { ...a.prev, cards: { length: a.prev.n } };
     check = (cs) => {
       const r = resolve(R, cs, prev);
-      if (r) return { ok: true, name: '出 ' + playName(R, r) };
+      if (r && !sameKind(r, rule(V.game, R.level, cs, a.prev?.ref || null))) return { ok: false, why: '这手牌两套规则说法不一样，换一手出' };
+      if (r) return { ok: true, name: '出 ' + playLabel(R, r) };
       return { ok: false, why: resolve(R, cs, null) ? '压不住桌上的牌' : '这几张不成牌型' };
     };
     if (prev) rows.push([a.hints.length ? '不要' : '要不起', () => done(null)]);
   } else if (a.mode === 'lead') {
-    check = (cs) => (cs.some((c) => T.suitOf(c) !== T.suitOf(cs[0])) ? { ok: false, why: '领出要出同一门的牌' } : { ok: true });
+    check = (cs) => {
+      if (cs.some((c) => T.suitOf(c) !== T.suitOf(cs[0]))) return { ok: false, why: '领出要出同一门的牌' };
+      const units = split(T, cs);
+      // 不相连的几手一起出是甩牌，先说清楚，再点一次才真的出
+      return { ok: true, name: (units.length > 1 && sure ? '确定' : units.length > 1 ? '' : '出 ') + leadName(T, units), ask: units.length > 1 };
+    };
   } else if (a.mode === 'follow') {
     const cards = a.lead.map(known);
     const lead = { cards, suit: T.suitOf(cards[0]), units: split(T, cards) };
@@ -466,6 +485,7 @@ function present(a) {
     pick = { one: true, dim: (c) => !ok.has(c.id) };
     check = (cs) => ({ ok: cs.length === 1 && ok.has(cs[0].id), why: '选一张 10 以下的牌' });
   }
+  let sure = false;
   const chosen = () => hand.filter((c) => sel.has(c.id));
   let at = 0;
   if (a.hints.length) rows.push(['提示', () => { sel = new Set(a.hints[at++ % a.hints.length]); sfx.pick(); layout(); pick.changed(); }]);
@@ -475,16 +495,22 @@ function present(a) {
     if (!cards.length) return toast('先选牌');
     const r = check(cards);
     if (!r.ok) return toast(r.why || '这几张不能一起出');
+    if (r.ask && !sure) {
+      sure = true;
+      main.textContent = tr(check(cards).name);
+      return toast('这几手不相连，算甩牌：每一手都没人压得住才行，不然只出最小的一手。要甩就再点一次');
+    }
     done(cards.map((c) => c.id));
   }, true]);
   const main = buttons(rows).pop();
   pick = {
     ...pick,
     changed() {
+      sure = false;
       const cards = chosen();
       const r = cards.length ? check(cards) : {};
       main.disabled = !cards.length;
-      main.textContent = r.name || (cards.length && verb === '出牌' ? '出 ' + cards.length + ' 张' : verb);
+      main.textContent = tr(r.name || (cards.length && verb === '出牌' ? '出 ' + cards.length + ' 张' : verb));
     }
   };
   pick.changed();

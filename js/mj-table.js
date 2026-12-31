@@ -3,6 +3,7 @@ import { shuffle, below } from './cards.js';
 import { Table } from './table.js';
 import { counts, suitOf, tileName } from './mj-tiles.js';
 import { MJ, newTiles, handSize, isFlower, waitsOf, meldTiles } from './mj-rules.js';
+import { winning, goodMeld, dispute } from './judge.js';
 import { pickDrop, pickCall, wantGang, pickQue, pickSwap } from './mj-ai.js';
 
 const SEATS = [0, 1, 2, 3];
@@ -262,6 +263,17 @@ export class MjTable extends Table {
     }
     return x;
   }
+  /** 裁判同不同意：这些牌到底成不成和牌的样子。缺门没打完的也算不成。 */
+  fair(s, hand, mine) {
+    const { S, V } = this;
+    const melds = S.melds[s].map((m) => ({ type: m.type, tiles: m.tiles.map((x) => x.t) }));
+    const que = S.que[s];
+    const his = winning(V.id, hand, melds, que);
+    if (mine && que >= 0 && hand.some((t) => suitOf(t) === que)) return true; // 样子对，但缺门没打完，算分时会挡住
+    if (his === mine) return true;
+    dispute(`${V.id}，游戏说${mine ? '成了' : '没成'}`, [hand.map(tileName), melds.map((m) => m.tiles.map(tileName))]);
+    return false;
+  }
   /** 桌上亮着几张 t。 */
   shown(t) {
     let n = 0;
@@ -377,6 +389,7 @@ export class MjTable extends Table {
     let res = null;
     if (how !== 'claim' && x) {
       if (V.shape(c, melds)) res = V.score(this.ctx(s, null, { gang: how === 'gang' }));
+      if (!this.fair(s, own.map((q) => q.t), !!V.shape(c, melds))) res = null;
       if (res) opts.hu = res.total;
       if (S.wall.length > V.reserve && !S.lock[s]) {
         for (const t of V.kinds) if (c[t] === 4 && suitOf(t) !== S.que[s]) opts.gangs.push({ type: 'an', t });
@@ -466,7 +479,7 @@ export class MjTable extends Table {
       const o = { s, hu: null, acts: [] };
       c[t]++;
       if (suitOf(t) !== S.que[s] && V.shape(c, melds)) {
-        const res = V.score(this.ctx(s, x, { gang: gangShot, rob }));
+        const res = this.fair(s, S.hands[s].map((q) => q.t).concat(t), true) && V.score(this.ctx(s, x, { gang: gangShot, rob }));
         if (res && res.pts > S.passed[s]) o.hu = res;
         else if (res) o.held = true;
       }
@@ -476,6 +489,14 @@ export class MjTable extends Table {
         if (c[t] >= 2) o.acts.push({ a: 'peng', k: t });
         if (V.chi && s === (from + 1) % 4 && t < 27) for (let k = t - 2; k <= t; k++) if (k >= 0 && suitOf(k) === suitOf(t) && k % 9 < 7 && [k, k + 1, k + 2].every((q) => q === t || c[q])) o.acts.push({ a: 'chi', k });
       }
+      // 吃碰杠亮出来的必须真的是一副
+      o.acts = o.acts.filter((q) => {
+        const type = q.a === 'gang' ? 'ming' : q.a;
+        const tiles = meldTiles({ type, k: q.k });
+        if (goodMeld(type, tiles) && tiles.includes(t)) return true;
+        dispute(`${V.id} ${q.a}`, tiles);
+        return false;
+      });
       if (o.hu || o.acts.length) jobs.push(o);
     }
     const rank = (a) => ({ hu: 3, gang: 2, peng: 2, chi: 1 })[a] || 0;

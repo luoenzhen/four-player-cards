@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/run.mjs && node tests/table.mjs && node tests/referee.mjs && node tests/flow.mjs && node tests/honest.mjs && node tests/mj.mjs && node tests/mj-referee.mjs",
+    "test": "node tests/run.mjs && node tests/table.mjs && node tests/referee.mjs && node tests/flow.mjs && node tests/honest.mjs && node tests/judge.mjs && node tests/mj.mjs && node tests/mj-referee.mjs",
     "start": "python3 -m http.server 8080"
   }
 }

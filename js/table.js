@@ -3,8 +3,9 @@
 // 文字里的 @0–@3 是座位，#s #h #c #d 是花色，由各自的画面换成合适的称呼。
 
 import { newDeck, shuffle, cut, below, rankName, sumPoints, cardName, without } from './cards.js';
-import { makeRules, resolve, options, bidValue, ClimbHand, guandanSteps, daguaiSteps, playName, tribute, returnable, thinkReturn } from './climb.js';
-import { Trump, ShengjiHand, checkFollow, declareOptions, thinkDeclare, turnBottom, leadName } from './shengji.js';
+import { makeRules, resolve, options, bidValue, ClimbHand, guandanSteps, daguaiSteps, playLabel, tribute, returnable, thinkReturn } from './climb.js';
+import { Trump, ShengjiHand, checkFollow, declareOptions, thinkDeclare, turnBottom, leadName, followName, split } from './shengji.js';
+import * as judge from './judge.js';
 import { GAMES } from './texts.js';
 
 export class Left extends Error {}
@@ -57,6 +58,7 @@ export class Table {
         await this.sleep(think);
         return bot();
       }
+      if (!this.alive) throw new Left(); // 已经离桌了，别再等回答
       const got = await new Promise((ok, no) => {
         this.asks[seat] = { n: ++this.n, req, ok, no };
         this.show();
@@ -88,7 +90,7 @@ export class Table {
   // ---------- 桌面 ----------
   blank() {
     this.S = {
-      phase: '', pose: null, hands: [[], [], [], []], plays: [[], [], [], []], z: [0, 0, 0, 0], deck: [], bottom: [], showBottom: false, gone: new Map(), open: false,
+      phase: '', pose: null, hands: [[], [], [], []], plays: [[], [], [], []], kinds: ['', '', '', ''], z: [0, 0, 0, 0], deck: [], bottom: [], showBottom: false, gone: new Map(), open: false,
       notes: ['', '', '', ''], says: ['', '', '', ''], now: -1, note: '', info: () => [], score: null, strip: [], last: null, level: 2, trump: null,
       foes: (a, b) => (a - b) % 2 !== 0, offers: [[], [], [], []], fx: this.S?.fx || null, result: null
     };
@@ -118,7 +120,7 @@ export class Table {
       game: this.id, hid: this.hid, me, level: S.level, trump: S.trump,
       pose: S.pose, deck: S.deck.map(hid),
       hands: seats.map((r) => S.hands[at(r)].map(r === 0 || S.open ? see : hid)),
-      plays: seats.map((r) => S.plays[at(r)].map(see)), z: seats.map((r) => S.z[at(r)]),
+      plays: seats.map((r) => S.plays[at(r)].map(see)), kinds: seats.map((r) => (S.plays[at(r)].length ? S.kinds[at(r)] : '')), z: seats.map((r) => S.z[at(r)]),
       bottom: S.bottom.map(S.open || S.showBottom ? see : hid), showBottom: S.open || S.showBottom,
       gone: [...S.gone].map(([id, s]) => [this.k.get(id), rel(s)]), open: S.open,
       notes: seats.map((r) => S.notes[at(r)]), says: seats.map((r) => S.says[at(r)]), foes: seats.map((r) => r > 0 && S.foes(me, at(r))),
@@ -274,6 +276,7 @@ export class Table {
     if (id === 'guandan' && m.order) leader = await this.payTribute(R, m.order);
 
     const H = new ClimbHand({ rules: R, hands: S.hands, leader, landlord });
+    H.ref = null; // 裁判眼里桌上那手牌是什么
     this.H = H;
     let seq = 0;
     let round = [];
@@ -285,17 +288,21 @@ export class Table {
       let p = await this.askClimb(R, H, s);
       let r;
       if (p) {
+        const ref = judge.rule(id, R.level, p.cards, H.ref);
         r = H.play(p);
         p = H.last;
+        H.ref = r.cleared ? null : ref;
         S.hands = H.hands;
         S.plays[s] = arrange(R, p);
+        S.kinds[s] = p.cards.length > 1 ? playLabel(R, p) : '';
         S.z[s] = ++seq;
         round.push({ seat: s, cards: S.plays[s] });
         this.fx(p.bomb ? 'bomb' : 'card');
-        S.note = p.bomb || p.cards.length >= 5 ? playName(R, p) : '';
+        S.note = '';
         if (!H.hands[s].length && id !== 'doudizhu') S.notes[s] = ['头游', '二游', '三游', '末游'][H.out.indexOf(s)];
       } else {
         r = H.pass();
+        if (r.cleared) H.ref = null;
         S.says[s] = id === 'daguai' ? '过' : '不要';
       }
       if (H.over) break;
@@ -333,12 +340,31 @@ export class Table {
       all.sort((a, b) => a.bomb - b.bomb || a.tier - b.tier || a.key - b.key || a.sub - b.sub);
       for (const x of all) if (!first || x.type !== first.type || x.key !== first.key || x.sub !== first.sub) hints.push(ks(x.cards));
     }
-    const prev = H.prev && { type: H.prev.type, group: H.prev.group, bomb: H.prev.bomb, tier: H.prev.tier, key: H.prev.key, n: H.prev.cards.length };
-    return this.ask(s, { type: 'cards', mode: 'climb', prev, hints: hints.slice(0, 60), note: !H.prev ? '你先出' : all.length ? '' : '没有压得住的牌' }, () => H.think(s), (v) => {
+    const prev = H.prev && { type: H.prev.type, group: H.prev.group, bomb: H.prev.bomb, tier: H.prev.tier, key: H.prev.key, n: H.prev.cards.length, ref: H.ref };
+    return this.ask(s, { type: 'cards', mode: 'climb', prev, hints: hints.slice(0, 60), note: !H.prev ? '你先出' : all.length ? '' : '没有压得住的牌' }, () => this.agreed(R, H, s), (v) => {
       if (v === null) return H.prev ? null : undefined;
       const cards = this.pickCards(s, v);
-      return (cards && resolve(R, cards, H.prev)) || undefined;
+      const p = cards && resolve(R, cards, H.prev);
+      if (!p) return undefined;
+      if (this.fair(R, H, p)) return p;
+      this.toast(s, '这手牌两套规则说法不一样，换一手出');
+      return undefined;
     });
+  }
+  /** 裁判同不同意这手牌：能不能出、算什么牌型，都要和游戏说的一样。 */
+  fair(R, H, p) {
+    const ref = judge.rule(this.id, R.level, p.cards, H.ref);
+    if (judge.sameKind(p, ref)) return true;
+    judge.dispute(`${this.id} 打 ${R.level}，游戏说 ${p.type}，裁判说 ${ref ? ref[0] : '不成立'}`, p.cards.map((c) => c.s + c.r));
+    return false;
+  }
+  /** 电脑出牌也要裁判点头；不点头就换一手，都不行就不要，轮到领出就出最小的单张。 */
+  agreed(R, H, s) {
+    const p = H.think(s);
+    if (!p || this.fair(R, H, p)) return p;
+    const other = options(R, H.hands[s], H.prev).find((q) => judge.sameKind(q, judge.rule(this.id, R.level, q.cards, H.ref)));
+    if (other || H.prev) return other || null;
+    return resolve(R, [H.hands[s].slice().sort((a, b) => R.ord(a.r) - R.ord(b.r))[0]], null);
   }
   async payTribute(R, order) {
     const S = this.S;
@@ -541,10 +567,10 @@ export class Table {
       const r = H.play(cards);
       S.hands = H.hands;
       S.plays[s] = T.sort(r.cards);
+      S.kinds[s] = r.cards.length < 2 ? '' : (r.trick || H.trick.length > 1) ? followName(T, H.lead || r.trick.lead, r.cards, r.wins) : leadName(T, H.lead.units);
       S.z[s] = r.trick ? 4 : H.trick.length;
       this.fx('card');
       if (r.forced) { S.note = '甩牌失败：有人压得住，只能出小的'; this.toast(s, '甩牌失败，只能出其中小的'); }
-      else if (H.trick.length === 1) S.note = H.lead.cards.length > 1 ? leadName(T, H.lead.units) : '';
       if (!r.trick) continue;
       const w = r.trick.winner;
       S.now = -1;
@@ -598,12 +624,31 @@ export class Table {
         if (!seen.has(key)) { seen.add(key); hints.push(ks(c)); }
       }
     }
-    return this.ask(s, { type: 'cards', mode: lead ? 'follow' : 'lead', lead: lead && lead.cards.map((c) => [this.k.get(c.id), c.r, c.s]), hints: hints.slice(0, 40), note: lead ? '' : '你先出' }, () => H.think(s), (v) => {
+    return this.ask(s, { type: 'cards', mode: lead ? 'follow' : 'lead', lead: lead && lead.cards.map((c) => [this.k.get(c.id), c.r, c.s]), hints: hints.slice(0, 40), note: lead ? '' : '你先出' }, () => this.agreedTrick(T, H, s), (v) => {
       const cards = this.pickCards(s, v);
       if (!cards?.length) return undefined;
-      if (lead) return checkFollow(T, H.hands[s], lead, cards).ok ? cards : undefined;
-      return cards.every((c) => T.suitOf(c) === T.suitOf(cards[0])) ? cards : undefined;
+      const ok = lead ? checkFollow(T, H.hands[s], lead, cards).ok : cards.every((c) => T.suitOf(c) === T.suitOf(cards[0]));
+      if (this.fairTrick(T, H, s, cards, ok)) return ok ? cards : undefined;
+      this.toast(s, '这手牌两套规则说法不一样，换一手出');
+      return undefined;
     }, 560 + below(380));
+  }
+  fairTrick(T, H, s, cards, ok) {
+    let same;
+    if (H.lead) same = judge.mayFollow(T.level, T.suit, H.hands[s], H.lead.cards, cards) === ok;
+    else {
+      const his = judge.leadShape(T.level, T.suit, cards);
+      const mine = ok ? split(T, cards).map((u) => (u.kind === 't' ? 't' + u.len : u.kind)) : null;
+      same = String(his && his.sort()) === String(mine && mine.sort());
+    }
+    if (!same) judge.dispute(`${this.id} 打 ${T.level} 主 ${T.suit}，${H.lead ? '跟牌' : '领出'}，游戏说${ok ? '可以' : '不行'}`, cards.map((c) => c.s + c.r));
+    return same;
+  }
+  agreedTrick(T, H, s) {
+    const cards = H.think(s);
+    if (this.fairTrick(T, H, s, cards, true)) return cards;
+    if (H.lead) return H.candidates(s).find((c) => judge.mayFollow(T.level, T.suit, H.hands[s], H.lead.cards, c)) || cards;
+    return [T.sort(H.hands[s]).pop()];
   }
 }
 

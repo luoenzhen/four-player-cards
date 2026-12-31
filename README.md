@@ -30,6 +30,9 @@ npm test    # 洗牌检验、规则用例、自动对局、流程，再由独立
 | `js/mj-ai.js` | 打麻将的电脑 |
 | `js/mj-table.js` | 麻将桌流程 |
 | `js/mj-view.js`、`js/mj-art.js` | 麻将桌面和牌面 |
+| `js/mj-3d.js`、`js/mj-3d-gate.js` | 立体的麻将桌（three.js），显卡不行就用平面的 |
+| `js/judge.js` | 独立裁判：每一手牌都要和游戏自己的判断一致才准出 |
+| `js/i18n.js`、`js/en.js` | 英文界面；中文写在程序里，显示时才翻译 |
 | `js/net.js` | 联机 |
 | `js/app.js` | 大厅、房间、结算、设置 |
 | `design/` | 设计稿源文件，在 Claude 的设计画布里打开 |
@@ -74,3 +77,9 @@ Fisher–Yates，随机数来自 `crypto.getRandomValues`，超出整倍数的�
 国标的算番和 [PyMahjongGB](https://pypi.org/project/PyMahjongGB/) 比对过 18 万手牌，分数全部一样。
 
 `vendor/` 里是 PeerJS 1.5.5，MIT 许可。
+
+`vendor/three-0.170.0.module.min.js` 是 [three.js](https://threejs.org/)（MIT）。
+
+## 怎么防止错牌
+
+牌型有两套互不相干的实现：`climb.js`、`shengji.js`、`mj-rules.js` 是游戏用的，`judge.js` 照规则字面重写了一遍。每一手牌（真人、电脑、联机的客人都算）出手前两边都要点头，说法不一样就退回，并在控制台留一条记录。桌上每一手下面写着它是什么牌型，百搭当了什么、拖拉机跳过了哪张级牌、是不是甩牌都会写出来。`node tests/judge.mjs` 跑十轮对照，包括把所有连对和拖拉机组合一个不漏地试一遍。
