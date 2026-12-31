@@ -2,7 +2,8 @@ import { newDeck, shuffle, riffle, rankName } from './cards.js';
 import { Table, freshMatch } from './table.js';
 import * as view from './view.js';
 import { el, esc, minis, known, rich, toast } from './view.js';
-import { mini } from './art.js';
+import { mini, useDeck } from './art.js';
+import * as photos from './photos.js';
 import { sound, play as sfx } from './sound.js';
 import * as net from './net.js';
 import { GAMES, RULES } from './texts.js';
@@ -33,6 +34,7 @@ function screen(name) {
 // ---------- 单机 ----------
 function solo(id) {
   auto = false;
+  view.setPics([photos.album.me]);
   save.match[id] ||= freshMatch(id);
   begin(id, save.match[id], {
     human: (s) => s === 0 && !auto,
@@ -71,9 +73,9 @@ function backOut() {
 }
 
 // ---------- 房主 ----------
-const bot = () => ({ kind: 'bot', name: '', conn: null, token: '', auto: false });
+const bot = () => ({ kind: 'bot', name: '', conn: null, token: '', auto: false, face: '' });
 async function openRoom(name) {
-  const mine = { game: 'bashi', playing: false, match: {}, seats: [{ ...bot(), kind: 'me', name }, bot(), bot(), bot()] };
+  const mine = { game: 'bashi', playing: false, match: {}, seats: [{ ...bot(), kind: 'me', name, face: photos.album.me }, bot(), bot(), bot()] };
   mine.net = await net.host({ data: (c, d) => room === mine && fromGuest(c, d), leave: (c) => room === mine && guestGone(c) });
   room = mine;
   auto = false;
@@ -92,7 +94,8 @@ function fromGuest(conn, d) {
     if (s < 0) s = [2, 1, 3].find((i) => room.seats[i].kind === 'bot') ?? [2, 1, 3].find((i) => room.seats[i].kind === 'away') ?? -1;
     if (s < 0) { room.net.send(conn, { t: 'full' }); return room.net.drop(conn); }
     const old = room.seats[s].conn;
-    room.seats[s] = { kind: 'peer', name, conn, token, auto: false };
+    room.seats[s] = { kind: 'peer', name, conn, token, auto: false, face: photos.cleanSrc(d.face, 24000) };
+    room.net.send(conn, { t: 'deck', faces: photos.album.faces });
     if (old && old !== conn) room.net.drop(old);
     toast(name + (room.playing ? ' 坐下接着打' : ' 进来了'));
     table?.handOver(s);
@@ -100,6 +103,7 @@ function fromGuest(conn, d) {
   }
   if (s < 1) return;
   if (d.t === 'answer') table?.answer(s, d.n, d.v);
+  else if (d.t === 'face') { room.seats[s].face = photos.cleanSrc(d.src, 24000); refreshRoom(); }
   else if (d.t === 'stir') table?.stir(s);
   else if (d.t === 'declare') table?.onDeclare?.(s, d.suit);
   else if (d.t === 'auto') { room.seats[s].auto = !!d.on; if (d.on) table?.handOver(s); refreshRoom(); }
@@ -124,9 +128,10 @@ function refreshRoom() {
   else drawRoom();
 }
 function roomInfo(you) {
-  return { t: 'room', you, code: room.code, game: room.game, playing: room.playing, seats: room.seats.map((s) => ({ kind: s.kind, name: s.name })) };
+  return { t: 'room', you, code: room.code, game: room.game, playing: room.playing, seats: room.seats.map((s) => ({ kind: s.kind, name: s.name, face: s.kind === 'bot' ? '' : s.face })) };
 }
 function tellRoom() {
+  view.setPics(roomInfo(0).seats.map((s) => s.face));
   room.seats.forEach((s, i) => { if (s.kind === 'peer') room.net.send(s.conn, roomInfo(i)); });
 }
 function startRoom() {
@@ -175,18 +180,21 @@ addEventListener('pagehide', () => {
 // ---------- 客人 ----------
 async function joinRoom(code, name) {
   const me = { info: null, code };
-  const quit = (why) => { if (guest === me) { guest = null; me.net?.close(); closeResult(); view.reset(); drawLobby(); screen('lobby'); if (why) toast(why); } };
+  const quit = (why) => { if (guest === me) { guest = null; useDeck(photos.album.faces); me.net?.close(); closeResult(); view.reset(); drawLobby(); screen('lobby'); if (why) toast(why); } };
   me.quit = quit;
   guest = me;
   auto = false;
   try {
-    me.net = await net.join(code, { name, token: save.token }, {
+    me.net = await net.join(code, { name, token: save.token, face: photos.album.me }, {
       data(d) {
         if (guest !== me) return;
         if (d.t === 'room') {
+          d.seats.forEach((s) => (s.face = photos.cleanSrc(s.face, 24000)));
           me.info = d;
+          view.setPics(d.seats.map((s) => s.face));
           if (!d.playing) { closeResult(); view.reset(); drawRoom(); screen('room'); }
-        } else if (d.t === 'view') paint(d.v);
+        } else if (d.t === 'deck') useDeck(photos.cleanFaces(d.faces)); // 房间里用房主那副牌
+        else if (d.t === 'view') paint(d.v);
         else if (d.t === 'full') quit('这个房间坐满了');
         else if (d.t === 'bye') quit('房主关了房间');
       },
@@ -229,6 +237,7 @@ function drawRoom() {
       const d = el(can ? 'button' : 'div', 'chair' + (free ? ' free' : ''));
       const state = s.kind === 'bot' ? '电脑' : esc(s.name) + (s.kind === 'away' ? '（掉线，电脑先打）' : '');
       d.innerHTML = `<em>${WIND[i]}</em><strong>${state}</strong><span>${isMe ? '你' : i === 0 ? '房主' : can ? '坐这里' : free ? '等人来坐' : ''}</span>`;
+      if (s.face) { d.firstChild.className = 'pic'; d.firstChild.textContent = ''; d.firstChild.style.backgroundImage = `url("${s.face}")`; }
       if (can) d.onclick = () => guest.net.send({ t: 'sit', seat: i });
       box.append(d);
     }
@@ -408,7 +417,7 @@ function showSettings() {
   nodes.push(line('声音', [['开', true], ['关', false]], () => save.sound, (v) => { save.sound = sound.on = v; }));
   if (view.current()) nodes.push(line('托管，电脑替你打', [['开', true], ['关', false]], () => auto, setAuto));
   else if (!room && !guest) nodes.push(rowEnd(act('清掉所有进度', () => { save.match = {}; store(); drawLobby(); shut(); toast('进度清掉了，都从头打起'); })));
-  nodes.push(rowEnd(act('好了', shut, true)));
+  nodes.push(rowEnd(act('换上自己的照片', () => OPEN.photos()), act('好了', shut, true)));
   dialog(nodes);
 }
 function showLast() {
@@ -433,7 +442,22 @@ function confirmLeave() {
     shut();
   }), act('留下', shut, true))], () => go?.());
 }
-const OPEN = { fair: () => showFair(), rules: () => showRules(view.current()?.game || room?.game), settings: showSettings, open: askOpen, join: () => askJoin(), last: showLast, leave: confirmLeave };
+photos.setup({
+  dialog, act, rowEnd, shut, toast,
+  changed(what) {
+    if (what === 'me') {
+      if (guest) guest.net.send({ t: 'face', src: photos.album.me });
+      else if (room) { room.seats[0].face = photos.album.me; refreshRoom(); }
+      else view.setPics([photos.album.me]);
+      return;
+    }
+    if (guest) return; // 回到自己的牌桌再换上
+    useDeck(photos.album.faces);
+    room?.seats.forEach((s) => s.kind === 'peer' && room.net.send(s.conn, { t: 'deck', faces: photos.album.faces }));
+  }
+});
+useDeck(photos.album.faces);
+const OPEN = { photos: () => photos.open(!!guest), fair: () => showFair(), rules: () => showRules(view.current()?.game || room?.game), settings: showSettings, open: askOpen, join: () => askJoin(), last: showLast, leave: confirmLeave };
 document.addEventListener('click', (e) => { const k = e.target.closest?.('[data-open]')?.dataset.open; if (k) OPEN[k](); });
 
 // ---------- 大厅 ----------

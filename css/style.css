@@ -96,29 +96,15 @@ button.chair span { color: var(--amber); }
 .card.loose { pointer-events: auto; cursor: grab; touch-action: none; }
 .card .turn { position: absolute; inset: 0; transition: transform var(--t); transform-style: preserve-3d; transform: rotateY(180deg); }
 .card.up .turn { transform: none; }
-.face, .back { position: absolute; inset: 0; border-radius: 6px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.face {
-  display: block; background: #fbfaf7 center / 100% 100% no-repeat; color: #17191f;
-  box-shadow: 0 0 0 0.6px rgba(20, 20, 20, 0.35), 0 1.5px 1px rgba(0, 0, 0, 0.28), 0 5px 9px rgba(0, 0, 0, 0.26);
-}
-.face.red { color: #c01f2e; }
-.back { transform: rotateY(180deg); background: #fbfaf7; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
-.back::after {
-  content: ''; position: absolute; inset: 5px; border-radius: 3px; background-color: #8a2230;
-  background-image: repeating-linear-gradient(45deg, rgba(255, 240, 225, 0.34) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, rgba(255, 240, 225, 0.34) 0 1px, transparent 1px 6px);
-  box-shadow: inset 0 0 0 3px #8a2230, inset 0 0 0 4px rgba(255, 240, 225, 0.75);
-}
+.face, .back { position: absolute; inset: 0; border-radius: 5.4px; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #fbfaf5 center / 100% 100% no-repeat; }
+.face { display: block; }
+.back { transform: rotateY(180deg); background-image: var(--back); }
+/* 纸的厚度：下沿一道亮边一道暗边，再加贴着桌面的影子 */
+.face, .back { box-shadow: 0 0 0 0.5px rgba(40, 32, 24, 0.42), 0 0.9px 0 0.2px #e4dfd2, 0 1.5px 0 0.3px rgba(70, 58, 44, 0.75), 0 2.5px 3px rgba(0, 0, 0, 0.3), 0 7px 11px rgba(0, 0, 0, 0.22); }
 .card.on .face { box-shadow: 0 0 0 3.5px var(--amber), 0 8px 14px rgba(0, 0, 0, 0.35); }
 .card.dim .face { filter: brightness(0.72); }
 .card.special .face::after { content: ''; position: absolute; right: 5px; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 1.5px #7a4d0c; }
-.card.pile .back { box-shadow: 0 0 0 0.7px rgba(70, 40, 36, 0.55); }
-.ix {
-  position: absolute; left: 1px; top: 3px; width: 20px; display: flex; justify-content: center;
-  font: 700 26px/25px Rokkitt, Rockwell, Georgia, serif; transform: scaleX(0.84);
-}
-.ix.ten { letter-spacing: -2.5px; transform: scaleX(0.8); }
-.ix.jk { writing-mode: vertical-lr; text-orientation: upright; font-size: 14px; line-height: 20px; letter-spacing: -2.5px; transform: none; justify-content: flex-start; }
-.ix.flip180 { left: auto; top: auto; right: 1px; bottom: 3px; rotate: 180deg; }
+.card.pile .back { box-shadow: 0 0 0 0.6px rgba(70, 56, 44, 0.6), 0 0.8px 0 0.2px #e9e4d8; }
 .mini { position: relative; display: inline-block; flex: none; width: calc(100px * var(--k)); height: calc(140px * var(--k)); }
 .mini .face { inset: auto; left: 0; top: 0; width: 100px; height: 140px; transform: scale(var(--k)); transform-origin: 0 0; }
 .minis { display: flex; padding-right: var(--tail, 0); }
@@ -145,6 +131,9 @@ button.chair span { color: var(--amber); }
 }
 .seat em { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 15px var(--serif); color: #14211e; background: #a9d3c6; }
 .seat.foe em { background: #e9b7a6; }
+.seat em.pic { width: 48px; height: 48px; margin: -6px 0 -6px -6px; background-size: cover; box-shadow: 0 0 0 2px #a9d3c6, 0 2px 6px rgba(0, 0, 0, 0.5); }
+.seat.foe em.pic { box-shadow: 0 0 0 2px #e9b7a6, 0 2px 6px rgba(0, 0, 0, 0.5); }
+.chair em.pic { background-size: cover; }
 .seat strong { font-weight: 700; }
 .seat span { color: #d5e0d9; }
 .seat.now { box-shadow: 0 0 0 2.5px var(--amber); }
@@ -210,6 +199,23 @@ td, th { padding: 10px 8px; text-align: right; border-bottom: 1px solid rgba(255
 td:first-child, th:first-child { text-align: left; }
 th { font-weight: 500; color: #bfd0c7; font-size: 16px; }
 
+/* ---------- 照片 ---------- */
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 18px 12px; justify-items: center; }
+.album button, .mine-pic { position: relative; border: 0; padding: 0; background: none; border-radius: 8px; line-height: 0; }
+.album button:hover .face { translate: 0 -4px; }
+.album .face { transition: translate 0.15s; }
+.album .has::after { content: ''; position: absolute; right: -5px; top: -5px; width: 16px; height: 16px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 2px #102b28; }
+.who { display: flex; align-items: center; gap: 18px; }
+.mine-pic { width: 76px; height: 76px; flex: none; border-radius: 50%; background: rgba(0, 0, 0, 0.36) center / cover; display: grid; place-items: center; font: 500 16px/1.2 var(--sans); color: var(--amber); box-shadow: 0 0 0 2px rgba(243, 238, 226, 0.55); }
+.edit { display: flex; gap: 24px 36px; flex-wrap: wrap; align-items: flex-start; }
+.edit > div { display: grid; gap: 14px; }
+.edit > div:first-child { flex: 1 1 340px; max-width: 460px; }
+.stage { width: 100%; aspect-ratio: 360 / 285; border-radius: 14px; background: #0a1c1a; touch-action: none; cursor: grab; display: block; }
+.edit label { display: flex; align-items: center; gap: 14px; font-size: 17px; }
+.edit input[type='range'] { flex: 1; height: 44px; accent-color: var(--amber); min-width: 0; }
+.edit .proof { width: 220px; border-radius: 12px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); display: block; }
+.edit .proof.round { width: 160px; border-radius: 50%; }
+
 /* ---------- 小屏 ---------- */
 @media (max-width: 759px), (max-height: 559px) {
   #felt { inset: 0; border-radius: 0; box-shadow: none; }
@@ -234,6 +240,7 @@ th { font-weight: 500; color: #bfd0c7; font-size: 16px; }
   #score .minis { display: none; }
   .seat { height: 28px; font-size: 13px; padding: 0 10px 0 3px; gap: 5px; border-radius: 14px; }
   .seat em { width: 22px; height: 22px; font-size: 12px; }
+  .seat em.pic { width: 36px; height: 36px; margin: -5px 0 -5px -4px; }
   .say { font-size: 18px; }
   #note { font-size: 14px; }
   #bar { gap: 8px; }
@@ -242,6 +249,9 @@ th { font-weight: 500; color: #bfd0c7; font-size: 16px; }
   #cutbar { font-size: 15px; }
   #dlgbody { gap: 18px; }
   .strip { height: 46px; }
+  .edit .proof { width: 150px; }
+  .edit .proof.round { width: 110px; }
+  .album { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
   .track > span { width: auto; min-width: 5em; font-size: 14px; }
   .track { gap: 8px; }
   .track div { gap: 2px; }

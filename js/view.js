@@ -50,6 +50,10 @@ const spot = new Map();
 let washSeen = -1;
 
 export const setup = (h) => (hooks = h);
+let pics = [];
+let picsAt = 0;
+/** 四个座位的头像（按真实座位号），没有就空着。 */
+export function setPics(list) { pics = list; picsAt++; if (V) layout(); }
 export const current = () => V;
 
 /** 把 @座位 和 #花色 换成这个玩家看到的说法。 */
@@ -347,7 +351,13 @@ function hud() {
     const name = s && V.names?.[s] ? esc(V.names[s]) : SEAT[s];
     const bits = [esc(V.notes[s]), V.tags?.[s] ? esc(V.tags[s]) : '', s && n && !V.pose ? n + ' 张' : ''].filter(Boolean).join('，');
     const html = `<em>${WIND[s]}</em><strong>${name}</strong>${bits ? `<span>${bits}</span>` : ''}`;
-    if (d.dataset.h !== html) { d.dataset.h = html; d.innerHTML = html; }
+    const key = html + picsAt;
+    if (d.dataset.h !== key) {
+      d.dataset.h = key;
+      d.innerHTML = html;
+      const pic = pics[(V.me + s) % 4];
+      if (pic) { d.firstChild.className = 'pic'; d.firstChild.textContent = ''; d.firstChild.style.backgroundImage = `url("${pic}")`; }
+    }
     d.classList.toggle('now', V.now === s);
     d.classList.toggle('foe', V.foes[s]);
     d.hidden = !!V.pose;
