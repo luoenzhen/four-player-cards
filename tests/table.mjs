@@ -73,7 +73,7 @@ async function play(id, humans, rounds, { chaos = false } = {}) {
   return { done, bad, asked, kinds: [...kinds], finals, results };
 }
 let total = 0;
-for (const id of Object.keys(GAMES)) {
+for (const id of Object.keys(GAMES).filter((k) => GAMES[k].kind !== 'mj')) {
   for (const [humans, chaos] of [[[0], false], [[0, 2], false], [[0, 1, 2, 3], false], [[0, 1, 2, 3], true]]) {
     const r = await play(id, humans, ROUNDS, { chaos });
     total += r.done;

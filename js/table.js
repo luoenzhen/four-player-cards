@@ -129,12 +129,14 @@ export class Table {
   }
 
   // ---------- 整场 ----------
+  play(m) { return GAMES[this.id].kind === 'sj' ? this.shengji(m) : this.climb(m); }
+  fresh() { return freshMatch(this.id); }
   async run() {
     try {
       for (;;) {
         const m = structuredClone(this.match);
-        const res = GAMES[this.id].kind === 'sj' ? await this.shengji(m) : await this.climb(m);
-        this.match = res.final ? freshMatch(this.id) : m;
+        const res = await this.play(m);
+        this.match = res.final ? this.fresh() : m;
         this.port.saved(this.match);
         this.S.result = (me) => ({ ...res.view(me), final: res.final, deck: res.deck.map((c) => c.id) });
         this.S.note = '';

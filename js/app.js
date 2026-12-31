@@ -1,5 +1,7 @@
 import { newDeck, shuffle, riffle, rankName } from './cards.js';
-import { Table, freshMatch, goodMatch } from './table.js';
+import * as cards from './table.js';
+import { MjTable, freshMj, goodMj } from './mj-table.js';
+import { tileMini } from './mj-art.js';
 import * as view from './view.js';
 import { el, esc, minis, known, rich, toast } from './view.js';
 import { mini, useDeck } from './art.js';
@@ -10,6 +12,10 @@ import { GAMES, RULES } from './texts.js';
 
 const $ = (id) => document.getElementById(id);
 const WIND = ['南', '东', '北', '西'];
+const isMj = (id) => GAMES[id].kind === 'mj';
+const freshMatch = (id) => (isMj(id) ? freshMj() : cards.freshMatch(id));
+const goodMatch = (id, m) => (isMj(id) ? goodMj(m) : cards.goodMatch(id, m));
+const alone = (id) => isMj(id) || id === 'doudizhu'; // 各打各的，没有搭档
 
 // ---------- 存档 ----------
 const KEY = 'four-player-cards';
@@ -55,7 +61,7 @@ function solo(id) {
 function begin(id, match, port) {
   view.reset();
   shownResult = 0;
-  const t = new Table(id, match, port);
+  const t = new (isMj(id) ? MjTable : cards.Table)(id, match, port);
   table = t;
   t.run().catch((e) => {
     console.error(e);
@@ -261,7 +267,7 @@ function drawRoom() {
     }
     return box;
   };
-  $('chairs').replaceChildren(team(info.game === 'doudizhu' ? '南和北' : '南北一队', [0, 2]), team(info.game === 'doudizhu' ? '东和西' : '东西一队', [1, 3]));
+  $('chairs').replaceChildren(team(alone(info.game) ? '南和北' : '南北一队', [0, 2]), team(alone(info.game) ? '东和西' : '东西一队', [1, 3]));
   const tabs = Object.entries(GAMES).map(([k, g]) => {
     const b = el('button', '', g.title);
     b.setAttribute('aria-pressed', k === info.game);
@@ -362,6 +368,8 @@ function showResult(v) {
     ['我方', '对方'].forEach((name, t) => box.append(el('div', 'track', `<span>${name}</span><div>${[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((r) => `<i class="${r === res.lv[t] ? 'now' : r < res.lv[t] ? 'did' : ''}">${rankName(r)}</i>`).join('')}</div>`)));
     parts.push(box);
   }
+  if (res.wins?.length) parts.push(winList(res.wins, say));
+  if (res.lines?.length) parts.push(el('div', '', `<h3>你的分怎么来的</h3><div class="fans">${res.lines.map(([t, n]) => `<span>${say(t)}<b>${n > 0 ? '+' : ''}${Number(n)}</b></span>`).join('')}</div>`));
   if (res.table) parts.push(el('table', '', '<tr><th>座位</th><th>这一局</th><th>总分</th></tr>' + res.table.map((r) => `<tr>${r.map((x) => `<td>${say(x)}</td>`).join('')}</tr>`).join('')));
   if (res.bottom) {
     const w = innerWidth < 760 ? 46 : 64;
@@ -383,6 +391,26 @@ function showResult(v) {
   resultOpen = true;
 }
 
+/** 麻将：每个胡的人把牌摊开，番一样样列出来。 */
+function winList(wins, say) {
+  const box = el('div', 'wins');
+  for (const w of wins) {
+    const d = el('div');
+    d.append(el('h3', '', `${say(w.who)}，${say(w.by)}，${esc(w.total)}`));
+    const row = el('div', 'winhand');
+    const size = Math.max(20, Math.min(42, (Math.min(innerWidth, 1000) - 110) / (w.hand.length + 1.8)));
+    const group = (ts, down) => { const g = el('span'); ts.forEach((t, i) => g.append(tileMini(down && i < 3 ? -1 : t, size))); return g; };
+    for (const m of w.melds) row.append(group(m.tiles, m.type === 'an'));
+    const h = group(w.hand);
+    if (w.win >= 0) h.append(tileMini(w.win, size, 'win'));
+    row.append(h);
+    if (w.flowers.length) row.append(group(w.flowers));
+    d.append(row, el('div', 'fans', w.list.map(([k, n]) => `<span>${esc(k)}<b>${esc(n)}${esc(w.unit)}</b></span>`).join('')));
+    box.append(d);
+  }
+  return box;
+}
+
 // ---------- 验牌、规则、设置、上一轮 ----------
 const adjacent = (ids) => ids.reduce((n, v, i) => n + (i && Math.abs(v - ids[i - 1]) === 1 ? 1 : 0), 0);
 function strip(name, ids) {
@@ -391,7 +419,8 @@ function strip(name, ids) {
   return el('div', '', `<div class="row"><b>${name}</b><span>原来挨着、现在还挨着：<b class="stat">${adjacent(ids)}</b> 处</span></div><div class="strip">${ids.map((v) => `<i style="background:${color(v)}"></i>`).join('')}</div>`);
 }
 function showFair(deck, back) {
-  const fresh = newDeck(deck && deck.length === 54 ? 1 : 2);
+  const mj = !!view.current() && isMj(view.current().game);
+  const fresh = deck ? deck.map((_, id) => ({ id })) : newDeck(2);
   const ids = (d) => d.map((c) => c.id);
   const box = el('div', 'strips');
   const draw = (d) => box.replaceChildren(strip('新拆的牌', ids(fresh)), strip('手洗一次', ids(riffle(fresh))), strip(d ? '刚才这副牌' : '这个游戏的洗法', d || ids(shuffle(fresh))));
@@ -399,7 +428,7 @@ function showFair(deck, back) {
   dialog([
     el('div', '', '<h2>洗得有多乱</h2><p>每一竖条是一张牌，颜色从深到浅是它在新牌里的位置。连成一片就是没洗开，看不出规律才算洗匀。洗匀的牌平均也会有 2 处碰巧挨着。</p>'),
     box,
-    el('p', '', '随机数来自浏览器的加密级随机源；整副牌逐张随机交换，任何一种排列的机会都一样大。不会为了多出炸弹而少洗，电脑出牌时也不看别人的牌。'),
+    el('p', '', '随机数来自浏览器的加密级随机源；整副牌逐张随机交换，任何一种排列的机会都一样大。' + (mj ? '电脑打牌时不看别人的牌，也不看牌墙。' : '不会为了多出炸弹而少洗，电脑出牌时也不看别人的牌。')),
     rowEnd(...(deck ? [] : [act('重新洗一副', () => draw(null))]), act(back ? '返回' : '关闭', shut, true))
   ], back);
 }
@@ -412,7 +441,7 @@ function showRules(id) {
     body.innerHTML = RULES[now].map(([h, list]) => `<h3>${h}</h3><ul>${list.map((x) => `<li>${x}</li>`).join('')}</ul><br>`).join('');
   };
   draw();
-  dialog([el('h2', '', '规则'), tabs, body, rowEnd(act('知道了', shut, true))]);
+  dialog([el('h2', '', '规则'), tabs, body, el('p', '', '各地各桌的算法常有出入，这里按上面写的算。'), rowEnd(act('知道了', shut, true))]);
 }
 function setAuto(on) {
   auto = on;
@@ -432,7 +461,7 @@ function showSettings() {
   const nodes = [el('h2', '', '设置')];
   if (!guest) {
     nodes.push(line('出牌快慢', [['慢', 0], ['正常', 1], ['快', 2]], () => save.speed, (v) => (save.speed = v)),
-      line('搓牌和切牌', [['自己来', false], ['跳过动画', true]], () => save.quick, (v) => (save.quick = v)));
+      line('搓牌、洗牌', [['自己来', false], ['跳过动画', true]], () => save.quick, (v) => (save.quick = v)));
   }
   nodes.push(line('声音', [['开', true], ['关', false]], () => save.sound, (v) => { save.sound = sound.on = v; }));
   if (view.current()) nodes.push(line('托管，电脑替你打', [['开', true], ['关', false]], () => auto, setAuto));
@@ -482,11 +511,17 @@ document.addEventListener('click', (e) => { const k = e.target.closest?.('[data-
 
 // ---------- 大厅 ----------
 function drawLobby() {
-  $('games').replaceChildren(...Object.entries(GAMES).map(([id, g]) => {
+  const card = ([id, g]) => {
     const b = el('button', 'game');
     const fan = el('span', 'fan');
-    const n = g.fan.length;
-    g.fan.forEach(([r, s], i) => {
+    const n = g.fan?.length || 0;
+    g.tiles?.forEach((t, i, a) => {
+      const c = tileMini(t, 56);
+      const k = i - (a.length - 1) / 2;
+      c.style.transform = `translate(${-50 + k * 104}%, ${Math.abs(k) * 5}px) rotate(${k * 5}deg)`;
+      fan.append(c);
+    });
+    g.fan?.forEach(([r, s], i) => {
       const c = mini({ id: 0, r, s }, 100);
       const k = i - (n - 1) / 2;
       c.style.transform = `translate(${-50 + k * (n > 4 ? 17 : n > 3 ? 23 : 30)}px, ${k * k * 3}px) rotate(${k * (n > 3 ? 6 : 8)}deg)`;
@@ -495,11 +530,14 @@ function drawLobby() {
     const m = save.match[id];
     let at = g.meta;
     if (m?.lv && (m.dealer !== null || m.order)) at = `打到：你们 ${rankName(m.lv[0])}，对方 ${rankName(m.lv[1])}`;
-    if (m?.score && m.first !== null) at = '你的总分：' + m.score[0];
+    if (m?.score && (isMj(id) ? m.n > 0 : m.first !== null)) at = '你的总分：' + m.score[0];
     b.append(fan, el('b', '', g.title), el('span', 'line', g.line), el('span', 'meta', at));
     b.onclick = () => solo(id);
     return b;
-  }));
+  };
+  const all = Object.entries(GAMES);
+  const group = (name, mj) => { const s = el('section', '', `<h2>${name}</h2>`); const d = el('div', 'shelf' + (mj ? ' tiles' : '')); d.append(...all.filter(([id]) => isMj(id) === mj).map(card)); s.append(d); return s; };
+  $('games').replaceChildren(group('扑克', false), group('麻将，按地方分', true));
 }
 drawLobby();
 const invited = net.cleanCode(new URLSearchParams(location.search).get('room'));

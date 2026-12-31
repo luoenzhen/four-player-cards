@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四人牌桌</title>
-<meta name="description" content="和电脑打四十分、八十分、大怪路子、四人斗地主、掼蛋。">
+<meta name="description" content="打四十分、八十分、大怪路子、四人斗地主、掼蛋，还有六种地方麻将。缺人电脑补。">
 <meta name="theme-color" content="#2A180E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23174640'/%3E%3Cpath d='M12 4C9.5 7.8 5 10.5 5 14.2 5 16.4 6.6 17.8 8.4 17.8 9.8 17.8 10.9 17.1 11.5 16 11.3 18 10.6 19.2 9.4 20L14.6 20C13.4 19.2 12.7 18 12.5 16 13.1 17.1 14.2 17.8 15.6 17.8 17.4 17.8 19 16.4 19 14.2 19 10.5 14.5 7.8 12 4Z' fill='%23F3EEE2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,11 +46,14 @@
     <button class="icon" data-open="leave" aria-label="离开牌桌" title="离开牌桌"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M10 12h10M16 8l4 4-4 4"/></svg></button>
   </div>
   <div id="score"></div>
+  <div id="mjwall" aria-hidden="true"></div>
+  <div id="mjmid" hidden></div>
   <div id="cards"></div>
   <div id="seats"></div>
   <div id="says"></div>
   <p id="note" role="status" aria-live="polite"></p>
   <div id="cutbar" hidden><label>从第几张切<input id="cutat" type="range"></label><output id="cutnum"></output></div>
+  <div id="mjtip" hidden></div>
   <div id="bar"></div>
 </main>
 

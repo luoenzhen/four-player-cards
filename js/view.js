@@ -6,6 +6,7 @@ import { Trump, checkFollow, split } from './shengji.js';
 import { paintFace, mini, suitIcon } from './art.js';
 import { play as sfx } from './sound.js';
 import { GAMES } from './texts.js';
+import * as mj from './mj-view.js';
 
 const $ = (id) => document.getElementById(id);
 export const SEAT = ['你', '下家', '对家', '上家'];
@@ -49,12 +50,13 @@ const els = new Map();
 const spot = new Map();
 let washSeen = -1;
 
-export const setup = (h) => (hooks = h);
+export const setup = (h) => { hooks = h; mj.setup({ ...h, title: (id) => GAMES[id].title }); };
 let pics = [];
 let picsAt = 0;
 /** 四个座位的头像（按真实座位号），没有就空着。 */
 export function setPics(list) { pics = list; picsAt++; if (V) layout(); }
 export const current = () => V;
+export const getPics = () => pics;
 
 /** 把 @座位 和 #花色 换成这个玩家看到的说法。 */
 export function rich(t, me = V?.me ?? 0, names = V?.names) {
@@ -96,6 +98,9 @@ export function reset() {
   $('bar').replaceChildren();
   $('cutbar').hidden = true;
   $('table').style.removeProperty('--t');
+  $('table').classList.remove('mjs', 'mj');
+  for (const id of ['info', 'note', 'score', 'seats', 'says']) { $(id).replaceChildren(); delete $(id).dataset.h; }
+  mj.reset();
 }
 
 // ---------- 收到新画面 ----------
@@ -110,12 +115,14 @@ export function render(v) {
     washSeen = -1;
     sortAt = 0;
   }
-  if (GAMES[v.game].kind === 'sj') { T = new Trump(v.level, v.trump?.suit ?? null); R = null; }
-  else { R = makeRules2(v.game, v.level); T = null; }
-  hand = sorted(v.hands[0].map(known));
   if (shownFx === Infinity) { shownFx = v.fx?.[0] || 0; shownToast = v.toast?.[0] || 0; }
   if (v.fx && v.fx[0] > shownFx) { shownFx = v.fx[0]; sfx[v.fx[1]]?.(); }
   if (v.toast && v.toast[0] > shownToast) { shownToast = v.toast[0]; toast(v.toast[1]); }
+  $('table').classList.toggle('mj', v.kind === 'mj');
+  if (v.kind === 'mj') return mj.render(v, fresh);
+  if (GAMES[v.game].kind === 'sj') { T = new Trump(v.level, v.trump?.suit ?? null); R = null; }
+  else { R = makeRules2(v.game, v.level); T = null; }
+  hand = sorted(v.hands[0].map(known));
 
   const n = v.ask?.n || 0;
   if (n !== shownAsk) {
@@ -227,6 +234,7 @@ function playSpots() {
 }
 function layout() {
   if (!V) return;
+  if (V.kind === 'mj') return mj.layout();
   G = geometry();
   const { W, H, small, tall } = G;
   if (V.pose?.kind === 'wash') poseWash();
@@ -500,6 +508,7 @@ function toggle(id, on) {
 let hold = null;
 $('cards').addEventListener('pointerdown', (e) => {
   if (e.button) return;
+  if (V?.kind === 'mj') return;
   if (V?.pose?.kind === 'wash' && e.target.closest('.card.loose')) {
     hold = { x: e.clientX, y: e.clientY, moved: false };
     return;

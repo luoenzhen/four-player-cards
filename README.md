@@ -1,6 +1,6 @@
 # 四人牌桌
 
-网页版四人牌：四十分、八十分、大怪路子、斗地主（四人版）、掼蛋。一个人能和电脑打，也能开房间叫朋友来，空位由电脑补上。
+网页版四人牌：四十分、八十分、大怪路子、斗地主（四人版）、掼蛋；麻将有四川血战到底、广东推倒胡、上海敲麻、长沙、国标、台湾十六张。一个人能和电脑打，也能开房间叫朋友来，空位由电脑补上。
 
 线上：https://luoenzhen.github.io/four-player-cards/
 
@@ -24,6 +24,12 @@ npm test    # 洗牌检验、规则用例、自动对局、流程，再由独立
 | `js/view.js` | 按收到的画面摆牌、收操作 |
 | `js/art.js` | 牌面：开局前把每张牌画成图片（纸纹、油墨、照片） |
 | `js/photos.js` | 头像、把照片印到 J Q K 和怪上 |
+| `js/mj-tiles.js` | 麻将牌、拆牌、算还差几张 |
+| `js/mj-rules.js` | 六种地方打法：用牌、番型、付钱 |
+| `js/mj-guobiao.js` | 国标 81 番 |
+| `js/mj-ai.js` | 打麻将的电脑 |
+| `js/mj-table.js` | 麻将桌流程 |
+| `js/mj-view.js`、`js/mj-art.js` | 麻将桌面和牌面 |
 | `js/net.js` | 联机 |
 | `js/app.js` | 大厅、房间、结算、设置 |
 | `design/` | 设计稿源文件，在 Claude 的设计画布里打开 |
@@ -47,6 +53,8 @@ Fisher–Yates，随机数来自 `crypto.getRandomValues`，超出整倍数的�
 - 照片在浏览器里裁剪、缩小，只存在 `localStorage`。开房间时，头像和房主的牌面会通过同一条直连发给房间里的人，不经过别的服务器保存。
 - 收到的图片只接受小尺寸的 JPEG、PNG、WebP 数据，其他一律丢掉。
 
+- 麻将的万筒条和字牌是 [FluffyStuff](https://github.com/FluffyStuff/riichi-mahjong-tiles) 画的（CC0），从 [@johnmorrisdotca/jarajara](https://www.npmjs.com/package/@johnmorrisdotca/jarajara) 里取出精简过的版本，用 `tools/build-tiles.py` 放进 `img/tiles.json`。花牌、白板和牌背在 `js/mj-art.js` 里画，花牌上的字是思源宋体（OFL）的轮廓。
+
 ## 规则出处
 
 各地打法不一样，游戏里“规则”写了这里采用的版本。参考：
@@ -55,5 +63,14 @@ Fisher–Yates，随机数来自 `crypto.getRandomValues`，超出整倍数的�
 [大怪路子](https://zh.wikipedia.org/wiki/大怪路子)、
 [四十分](https://pagat.com/kt5/100.html)、
 [八十分](https://robertying.com/shengji/rules.html)。
+
+麻将参考：
+[四川血战到底](https://www.bilibili.com/opus/781492105988014102)、
+[广东推倒胡](https://hi8.com/g/guangdongmajiang)、
+[上海敲麻](https://jingyan.baidu.com/article/851fbc379d3c103e1f15ab09.html)、
+[长沙麻将](https://game.xiaomi.com/viewpoint/1325360211_1607073438661_11)、
+[国标](https://www.bilibili.com/opus/1193442755832971266)、
+[台湾十六张](https://kikinote.net/107381)。
+国标的算番和 [PyMahjongGB](https://pypi.org/project/PyMahjongGB/) 比对过 18 万手牌，分数全部一样。
 
 `vendor/` 里是 PeerJS 1.5.5，MIT 许可。
