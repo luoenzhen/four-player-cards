@@ -1,26 +1,51 @@
 # 四人牌桌
 
-网页版四人牌类游戏：四十分、八十分、大怪路子、斗地主（四人版）、掼蛋。
+网页版四人牌：四十分、八十分、大怪路子、斗地主（四人版）、掼蛋。一个人能和电脑打，也能开房间叫朋友来，空位由电脑补上。
 
-## 现在的状态
+线上：https://luoenzhen.github.io/four-player-cards/
 
-只有设计图，游戏本体还没写：没有出牌规则判断、电脑对手和联网。
+## 本地运行
 
-## design/
+```sh
+npm start   # http://localhost:8080
+npm test    # 洗牌检验、规则用例、自动对局、流程测试
+```
 
-每个 `.dc.html` 是一张画面，`canvas.json` 是画布布局。这些是 Claude Design 的源文件，要在 Claude 的设计画布里打开；单独用浏览器打开不会显示，因为仓库里没有画布的运行脚本 `support.js`。
+没有构建步骤，全部是静态文件，仓库根目录直接当 GitHub Pages 用。
 
-| 文件 | 画面 |
+## 代码
+
+| 文件 | 做什么 |
 | --- | --- |
-| `Main.dc.html` | 大厅 |
-| `Shuffle.dc.html` | 洗牌和切牌 |
-| `Fair.dc.html` | 验牌 |
-| `Table.dc.html` | 牌桌（默认八十分，其他玩法共用） |
-| `TableGuandan.dc.html`、`TableDoudizhu.dc.html`、`TableDaguai.dc.html` | 掼蛋、四人斗地主、大怪路子 |
-| `Result.dc.html` | 结算 |
-| `Phone.dc.html` | 手机横屏 |
-| `Faces.dc.html`、`Card.dc.html` | 牌面、单张牌组件 |
+| `js/cards.js` | 牌、洗牌 |
+| `js/climb.js` | 掼蛋、斗地主、大怪路子的规则和电脑 |
+| `js/shengji.js` | 四十分、八十分的规则和电脑 |
+| `js/table.js` | 牌桌流程。每个座位只拿到自己看得见的画面，不碰网页，可以在 Node 里测 |
+| `js/view.js` | 按收到的画面摆牌、收操作 |
+| `js/net.js` | 联机 |
+| `js/app.js` | 大厅、房间、结算、设置 |
+| `design/` | 设计稿源文件，在 Claude 的设计画布里打开 |
 
 ## 洗牌
 
-Fisher–Yates，随机数来自 `crypto.getRandomValues`，用拒绝采样去掉取模偏差。现有实现在 `design/Fair.dc.html` 的 `below()` 和 `full()`。
+Fisher–Yates，随机数来自 `crypto.getRandomValues`，超出整倍数的随机数丢掉重抽，没有取模偏差。`npm test` 会洗 4 万副牌做卡方检验。
+
+## 联机
+
+浏览器之间用 WebRTC 直连。PeerJS 的公共服务器只按房号牵线；网络没法直连时，牌局数据会经过 PeerJS 的中转服务器，传输是加密的。
+
+- 发牌、记分、判断合不合规矩都在房主的浏览器里。房主关掉页面，牌局就散了。
+- 客人只收到自己的牌；别人的牌只有随机编号。房主那一边有全部的牌，懂技术的房主看得到，所以和信得过的朋友玩。
+- 客人掉线或离开由电脑接手，用同一个浏览器再进同一个房间，会回到原来的座位。
+- 想换成自己的 PeerServer，在地址后面加 `?broker=主机:端口`。
+
+## 规则出处
+
+各地打法不一样，游戏里“规则”写了这里采用的版本。参考：
+[掼蛋](https://en.wikipedia.org/wiki/Guandan)、
+[四人斗地主](https://www.pagat.com/climbing/doudizhu.html)、
+[大怪路子](https://zh.wikipedia.org/wiki/大怪路子)、
+[四十分](https://pagat.com/kt5/100.html)、
+[八十分](https://robertying.com/shengji/rules.html)。
+
+`vendor/` 里是 PeerJS 1.5.5，MIT 许可。
