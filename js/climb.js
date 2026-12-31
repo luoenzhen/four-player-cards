@@ -237,7 +237,13 @@ function build(R, hand, prev) {
       const suit = plain.filter((c) => c.s === s).sort((a, b) => R.ord(a.r) - R.ord(b.r));
       for (let i = 0; i + 5 <= suit.length; i++) out.push(flushPlay(R, suit.slice(i, i + 5)));
       if (suit.length >= 5) out.push(flushPlay(R, suit.slice(0, 4).concat(suit[suit.length - 1])));
-      if (suit.length === 4 && jokers.length) out.push(flushPlay(R, suit.concat(jokers[0])));
+      // 怪补同花：用几张怪都行，剩下的取这门最大的和最小的各试一次
+      for (let j = 1; j <= jokers.length; j++) {
+        if (5 - j < 1 || suit.length < 5 - j) continue;
+        const fill = jokers.slice(0, j);
+        out.push(flushPlay(R, suit.slice(-(5 - j)).concat(fill)));
+        if (suit.length > 5 - j) out.push(flushPlay(R, suit.slice(0, 5 - j).concat(fill)));
+      }
     }
     return prev ? out.filter((p) => beats(p, prev)) : out;
   }

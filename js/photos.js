@@ -41,7 +41,7 @@ function chooseFile() {
       if (!file) return ok(null);
       const url = URL.createObjectURL(file);
       const im = new Image();
-      im.onload = () => ok(im);
+      im.onload = () => { if (im.naturalWidth > 0 && im.naturalHeight > 0) ok(im); else im.onerror(); };
       im.onerror = () => { ui.toast('这张图打不开，换一张 JPG 或 PNG'); ok(null); };
       im.src = url;
     };

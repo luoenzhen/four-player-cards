@@ -217,7 +217,7 @@ th { font-weight: 500; color: #bfd0c7; font-size: 16px; }
 .edit .proof.round { width: 160px; border-radius: 50%; }
 
 /* ---------- 小屏 ---------- */
-@media (max-width: 759px), (max-height: 559px) {
+@media (max-width: 899px), (max-height: 699px) {
   #felt { inset: 0; border-radius: 0; box-shadow: none; }
   #lobby, #room { padding: 22px max(20px, env(safe-area-inset-left)) 26px; }
   .game { min-height: 128px; padding: 14px 14px 14px 140px; justify-content: center; }
@@ -257,11 +257,16 @@ th { font-weight: 500; color: #bfd0c7; font-size: 16px; }
   .track div { gap: 2px; }
   .track i { height: 30px; }
 }
-@media (max-height: 559px) and (min-aspect-ratio: 1/1) {
-  #info { max-width: 310px; }
+@media (max-height: 699px) and (min-aspect-ratio: 85/100), (max-width: 899px) and (min-aspect-ratio: 85/100) {
+  #info { max-width: min(310px, calc(50vw - 88px)); }
   #info div { display: inline-block; margin-right: 10px; }
   #score { top: 49px; }
   #score b { display: inline; margin-left: 6px; }
+}
+@media (max-width: 400px) {
+  #bar { gap: 5px; }
+  .btn { min-width: 0; padding: 0 11px; font-size: 15px; }
+  #bar .btn.main { min-width: 80px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card, .card .turn, .game .fan { transition-duration: 0.01s; }

@@ -71,6 +71,8 @@ export function rich(t, me = V?.me ?? 0, names = V?.names) {
 }
 let toastTimer = 0;
 export function toast(t) {
+  // 弹窗盖在整页最上面，提示要放进弹窗里才看得见
+  ($('dlg').open ? $('dlg') : document.body).append($('toast'));
   $('toast').innerHTML = rich(t);
   $('toast').classList.add('show');
   clearTimeout(toastTimer);
@@ -193,13 +195,13 @@ function put(c, x, y, rot, k, z, cls, alpha = 1) {
 function geometry() {
   const W = innerWidth;
   const H = innerHeight;
-  const small = W < 760 || H < 560;
+  const small = W < 900 || H < 700; // 和 style.css 里的小屏条件一致
   const tall = W < H * 0.85;
   const n = hand.length;
-  const cw = tall ? clamp(W * 0.155, 50, 96) : clamp(Math.min(H * 0.185, W * 0.085), 58, 104);
+  const cw = tall ? clamp(W * 0.19, 58, 104) : small ? clamp(Math.min(H * 0.225, W * 0.1), 66, 110) : clamp(Math.min(H * 0.185, W * 0.085), 58, 104);
   const avail = W - (small ? 20 : 220);
   let rows = 1;
-  if (n > 1 && (avail - cw) / (n - 1) < (tall ? 24 : 19)) rows = 2;
+  if (n > 1 && (avail - cw) / (n - 1) < (tall ? 22 : 19)) rows = 2;
   const per = Math.max(1, Math.ceil(n / rows));
   const step = per > 1 ? Math.min(cw * 0.5, (avail - cw) / (per - 1)) : 0;
   const ch = cw * 1.4;

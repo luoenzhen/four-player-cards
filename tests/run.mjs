@@ -67,6 +67,12 @@ test('电脑出的牌也按最大牌型记：三怪带 8 和 6 是四个 8，四
   assert.throws(() => H.play({ type: 'four', group: '5', bomb: 0, tier: 4, key: 7, cards: north.slice(0, 5) }));
   assert.ok(options(d, north, H.prev).every((p) => beats(p, H.prev)));
 });
+test('大怪路子：两张怪补三张同花，不能说要不起', () => {
+  const d = makeRules('daguai', 4);
+  const prev = top(d, 's6 s4 SJ sA s8');
+  const got = options(d, C('c11 c5 h3 d4 d10 BJ d7 c12 SJ'), prev);
+  assert.ok(got.some((p) => p.type === 'flush' && beats(p, prev)));
+});
 test('斗地主：不能三带一，2 和怪不进顺子', () => {
   const d = makeRules('doudizhu');
   assert.equal(top(d, 's3 h3 c3 d5'), undefined);

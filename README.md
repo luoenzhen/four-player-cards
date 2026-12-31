@@ -8,7 +8,7 @@
 
 ```sh
 npm start   # http://localhost:8080
-npm test    # 洗牌检验、规则用例、自动对局、流程测试
+npm test    # 洗牌检验、规则用例、自动对局、流程，再由独立裁判逐条核对规则
 ```
 
 没有构建步骤，全部是静态文件，仓库根目录直接当 GitHub Pages 用。

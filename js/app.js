@@ -1,5 +1,5 @@
 import { newDeck, shuffle, riffle, rankName } from './cards.js';
-import { Table, freshMatch } from './table.js';
+import { Table, freshMatch, goodMatch } from './table.js';
 import * as view from './view.js';
 import { el, esc, minis, known, rich, toast } from './view.js';
 import { mini, useDeck } from './art.js';
@@ -14,7 +14,16 @@ const WIND = ['南', '东', '北', '西'];
 // ---------- 存档 ----------
 const KEY = 'four-player-cards';
 const save = { speed: 1, sound: true, quick: false, name: '', token: '', match: {} };
-try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 没有存档就用默认 */ }
+// 存档坏了也不能让页面打不开：每一项单独检查，不对就用默认的。
+try {
+  const old = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+  if ([0, 1, 2].includes(old.speed)) save.speed = old.speed;
+  if (typeof old.sound === 'boolean') save.sound = old.sound;
+  if (typeof old.quick === 'boolean') save.quick = old.quick;
+  if (typeof old.name === 'string') save.name = old.name.slice(0, 8);
+  if (typeof old.token === 'string') save.token = old.token.slice(0, 40);
+  for (const id of Object.keys(GAMES)) if (goodMatch(id, old.match?.[id])) save.match[id] = old.match[id];
+} catch { /* 没有存档就用默认 */ }
 save.token ||= [...crypto.getRandomValues(new Uint32Array(3))].map((x) => x.toString(36)).join('');
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 存不了就只在这次有效 */ } };
 sound.on = save.sound;
@@ -74,9 +83,10 @@ function backOut() {
 
 // ---------- 房主 ----------
 const bot = () => ({ kind: 'bot', name: '', conn: null, token: '', auto: false, face: '' });
-async function openRoom(name) {
+async function openRoom(name, wanted) {
   const mine = { game: 'bashi', playing: false, match: {}, seats: [{ ...bot(), kind: 'me', name, face: photos.album.me }, bot(), bot(), bot()] };
   mine.net = await net.host({ data: (c, d) => room === mine && fromGuest(c, d), leave: (c) => room === mine && guestGone(c) });
+  if (!wanted()) return mine.net.close(); // 等的时候点了“算了”
   room = mine;
   auto = false;
   drawRoom();
@@ -94,7 +104,9 @@ function fromGuest(conn, d) {
     if (s < 0) s = [2, 1, 3].find((i) => room.seats[i].kind === 'bot') ?? [2, 1, 3].find((i) => room.seats[i].kind === 'away') ?? -1;
     if (s < 0) { room.net.send(conn, { t: 'full' }); return room.net.drop(conn); }
     const old = room.seats[s].conn;
-    room.seats[s] = { kind: 'peer', name, conn, token, auto: false, face: photos.cleanSrc(d.face, 24000) };
+    const tab = String(d.tab || '').slice(0, 40);
+    if (old && old !== conn && room.seats[s].tab !== tab) room.net.send(old, { t: 'moved' });
+    room.seats[s] = { kind: 'peer', name, conn, token, tab, auto: false, face: photos.cleanSrc(d.face, 24000) };
     room.net.send(conn, { t: 'deck', faces: photos.album.faces });
     if (old && old !== conn) room.net.drop(old);
     toast(name + (room.playing ? ' 坐下接着打' : ' 进来了'));
@@ -178,30 +190,36 @@ addEventListener('pagehide', () => {
 });
 
 // ---------- 客人 ----------
-async function joinRoom(code, name) {
+const TAB = [...crypto.getRandomValues(new Uint32Array(2))].join('-'); // 这个页面，用来分清是重连还是另开了一个窗口
+async function joinRoom(code, name, wanted) {
   const me = { info: null, code };
   const quit = (why) => { if (guest === me) { guest = null; useDeck(photos.album.faces); me.net?.close(); closeResult(); view.reset(); drawLobby(); screen('lobby'); if (why) toast(why); } };
   me.quit = quit;
   guest = me;
   auto = false;
   try {
-    me.net = await net.join(code, { name, token: save.token, face: photos.album.me }, {
+    me.net = await net.join(code, { name, token: save.token, tab: TAB, face: photos.album.me }, {
       data(d) {
         if (guest !== me) return;
+        if (!me.settled && !wanted()) return quit();
         if (d.t === 'room') {
           d.seats.forEach((s) => (s.face = photos.cleanSrc(s.face, 24000)));
           me.info = d;
           view.setPics(d.seats.map((s) => s.face));
           if (!d.playing) { closeResult(); view.reset(); drawRoom(); screen('room'); }
         } else if (d.t === 'deck') useDeck(photos.cleanFaces(d.faces)); // 房间里用房主那副牌
-        else if (d.t === 'view') paint(d.v);
+        else if (d.t === 'view') { try { paint(d.v); } catch (e) { console.warn(e); quit('房主那边的版本不一样，两边都刷新一下再来'); } }
         else if (d.t === 'full') quit('这个房间坐满了');
+        else if (d.t === 'moved') quit('你在另一个窗口进了这个房间');
         else if (d.t === 'bye') quit('房主关了房间');
       },
       lost: () => toast('断线了，正在重连'),
       back: () => { toast('连回来了'); if (auto) me.net.send({ t: 'auto', on: true }); },
       closed: quit
     });
+    if (guest !== me) return me.net.close();
+    if (!wanted()) { me.net.send({ t: 'bye' }); return setTimeout(quit, 200); }
+    me.settled = true;
     keepAwake();
   } catch (e) {
     if (guest === me) guest = null;
@@ -287,14 +305,16 @@ ${withCode ? `<label class="field">房号<input name="code" maxlength="9" autoca
     ok.disabled = true;
     ok.textContent = '正在连';
     err.textContent = '';
-    try { await go(who, c); if ($('dlg').open && $('dlg').contains(f)) shut(); }
-    catch (x) { err.textContent = x.message; ok.disabled = false; ok.textContent = '再试一次'; }
+    let live = true;
+    closeDialog = () => (live = false);
+    try { await go(who, c, () => live); if ($('dlg').open && $('dlg').contains(f)) shut(); }
+    catch (x) { if (!live) return; closeDialog = null; err.textContent = x.message; ok.disabled = false; ok.textContent = '再试一次'; }
   };
   dialog([f]);
   (save.name && withCode && !code ? f.code : save.name ? ok : f.who).focus();
 }
-const askOpen = () => nameForm('开房间', false, '', (who) => openRoom(who));
-const askJoin = (code) => nameForm('加入房间', true, code, (who, c) => joinRoom(c, who));
+const askOpen = () => nameForm('开房间', false, '', (who, _, wanted) => openRoom(who, wanted));
+const askJoin = (code) => nameForm('加入房间', true, code, (who, c, wanted) => joinRoom(c, who, wanted));
 
 // ---------- 弹窗 ----------
 let closeDialog = null;
@@ -308,7 +328,7 @@ function dialog(nodes, onClose, lock) {
   if (!d.open) d.showModal();
   d.scrollTop = 0;
 }
-$('dlg').addEventListener('close', () => { if ($('dlg').open) return; const f = closeDialog; closeDialog = null; f?.(); });
+$('dlg').addEventListener('close', () => { if ($('dlg').open) return; document.body.append($('toast')); const f = closeDialog; closeDialog = null; f?.(); });
 $('dlg').addEventListener('cancel', (e) => { if (locked) e.preventDefault(); });
 const shut = () => $('dlg').close();
 const act = (label, fn, main) => { const b = el('button', 'btn' + (main ? ' main' : ''), label); if (fn) b.onclick = fn; return b; };

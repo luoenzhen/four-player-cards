@@ -12,6 +12,16 @@ const BOT = Symbol('bot');
 const SUIT_WORD = { s: '#s 黑桃', h: '#h 红桃', c: '#c 梅花', d: '#d 方块' };
 export const freshMatch = (id) => (id === 'doudizhu' ? { score: [0, 0, 0, 0], first: null } : { lv: [2, 2], dealer: null, order: null });
 
+const seatOrNull = (x) => x === null || [0, 1, 2, 3].includes(x);
+/** 存档里的进度能不能接着用。 */
+export function goodMatch(id, m) {
+  if (!m || typeof m !== 'object') return false;
+  if (id === 'doudizhu') return Array.isArray(m.score) && m.score.length === 4 && m.score.every(Number.isFinite) && seatOrNull(m.first);
+  if (!Array.isArray(m.lv) || m.lv.length !== 2 || !m.lv.every((x) => Number.isInteger(x) && x >= 2 && x <= 14)) return false;
+  if (!seatOrNull(m.dealer)) return false;
+  return m.order === null || (Array.isArray(m.order) && [...m.order].sort().join() === '0,1,2,3');
+}
+
 /**
  * port 由外面提供：
  *   human(seat)  这个座位现在是不是真人在打
