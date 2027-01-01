@@ -187,7 +187,7 @@ class Peek extends MjTable {
 }
 for (const id of Object.keys(MJ)) {
   const t = new Peek(id, freshMj(), { human: (s) => false, send() {}, opts: () => ({ speed: 2, quick: true }), saved() {} });
-  for (let i = 0; i < 6; i++) await t.play(freshMj());
+  for (let i = 0; i < (id === 'haerbin' ? 80 : 6); i++) await t.play(freshMj());
 }
 assert.ok(baos > 50);
 console.log(`画面不泄露：${views} 张，其中有宝牌的 ${baos} 张`);
