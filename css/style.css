@@ -213,6 +213,22 @@ td, th { padding: 10px 8px; text-align: right; border-bottom: 1px solid rgba(255
 td:first-child, th:first-child { text-align: left; }
 th { font-weight: 500; color: #bfd0c7; font-size: 16px; }
 
+/* ---------- 歇一歇 ---------- */
+#rest { width: min(520px, calc(100vw - 32px)); }
+#restbody { padding: clamp(22px, 5vw, 40px); display: grid; justify-items: center; gap: 14px; text-align: center; }
+#restbody h2 { margin: 0; font: 900 clamp(28px, 7vw, 40px)/1.2 var(--serif); }
+#restbody p { margin: 0; font-size: 18px; line-height: 1.7; color: #d5e0d9; }
+#restbody .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; }
+#restbody .left { font: 900 54px/1.1 var(--serif); color: var(--amber); font-variant-numeric: tabular-nums; }
+#restbody ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 18px; line-height: 1.7; color: #9fb3a9; }
+#restbody li.now { color: var(--cream); font-weight: 700; }
+#restbody li.did { text-decoration: line-through; opacity: 0.7; }
+.cup { width: 84px; height: 84px; display: block; fill: none; stroke: var(--amber); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.cup .steam { stroke: var(--cream); animation: steam 2.6s ease-in-out infinite; }
+@keyframes steam { 0%, 100% { opacity: 0.25; transform: translateY(3px); } 50% { opacity: 0.9; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .cup .steam { animation: none; } }
+@media (max-height: 460px) { #restbody { padding: 16px 22px; gap: 6px; } .cup { width: 48px; height: 48px; } #restbody .left { font-size: 34px; } #restbody ol { font-size: 15px; line-height: 1.5; gap: 0; } #restbody .acts { margin-top: 4px; } }
+
 /* ---------- 照片 ---------- */
 .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 18px 12px; justify-items: center; }
 .album button, .mine-pic { position: relative; border: 0; padding: 0; background: none; border-radius: 8px; line-height: 0; }

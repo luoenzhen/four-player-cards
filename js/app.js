@@ -11,6 +11,7 @@ import { mini, useDeck } from './art.js';
 import * as photos from './photos.js';
 import { sound, play as sfx } from './sound.js';
 import { music } from './music.js';
+import * as breaks from './rest.js';
 import * as net from './net.js';
 import { GAMES, RULES } from './texts.js';
 
@@ -23,7 +24,7 @@ const alone = (id) => isMj(id) || id === 'doudizhu'; // 各打各的，没有搭
 
 // ---------- 存档 ----------
 const KEY = 'four-player-cards';
-const save = { speed: 1, sound: true, music: true, loud: 2, quick: false, name: '', token: '', lang: '', flat: false, match: {} };
+const save = { speed: 1, sound: true, music: true, loud: 2, rest: true, quick: false, name: '', token: '', lang: '', flat: false, match: {} };
 // 存档坏了也不能让页面打不开：每一项单独检查，不对就用默认的。
 try {
   const old = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
@@ -31,6 +32,7 @@ try {
   if (typeof old.sound === 'boolean') save.sound = old.sound;
   if (typeof old.music === 'boolean') save.music = old.music;
   if ([1, 2, 3].includes(old.loud)) save.loud = old.loud;
+  if (typeof old.rest === 'boolean') save.rest = old.rest;
   if (typeof old.quick === 'boolean') save.quick = old.quick;
   if (['zh', 'en'].includes(old.lang)) save.lang = old.lang;
   if (typeof old.flat === 'boolean') save.flat = old.flat;
@@ -58,7 +60,7 @@ solid.setFlat(save.flat);
 localize(document.body);
 title();
 const watch = new MutationObserver((list) => { for (const n of new Set(list.map((m) => (m.target.nodeType === 1 ? m.target : m.target.parentElement)))) if (n) localize(n); });
-for (const id of ['lobby', 'room', 'dlgbody']) watch.observe($(id), { childList: true, characterData: true, subtree: true });
+for (const id of ['lobby', 'room', 'dlgbody', 'restbody']) watch.observe($(id), { childList: true, characterData: true, subtree: true });
 function useLang(l) {
   save.lang = l;
   store();
@@ -380,8 +382,10 @@ const rowEnd = (...b) => { const r = el('div', 'row end'); r.append(...b); retur
 // ---------- 结算 ----------
 let shownResult = 0;
 let resultOpen = false;
+let lastHid = 0; // 桌上正摆着结果的那一局
 function resultFor(v) {
-  if (!v.result) return closeResult();
+  if (!v.result) { const was = lastHid; lastHid = 0; closeResult(); if (was) rest.gap(); return; }
+  lastHid = v.hid;
   if (shownResult === v.hid) return;
   shownResult = v.hid;
   if (v.result.won !== null) (v.result.won ? sfx.win : sfx.lose)();
@@ -503,12 +507,21 @@ function showSettings() {
   }
   nodes.push(line('背景音乐', [['轻', 1], ['适中', 2], ['响', 3], ['关', 0]], () => (save.music ? save.loud : 0), playMusic));
   nodes.push(line('音效', [['开', true], ['关', false]], () => save.sound, (v) => { save.sound = sound.on = v; }));
+  nodes.push(line('连着玩半小时提醒我歇歇', [['开', true], ['关', false]], () => save.rest, (v) => { save.rest = v; rest.set(v); }));
   if (!view.current() || isMj(view.current().game)) nodes.push(solid.broken() ? el('div', 'set', '<span>麻将桌</span><span>这台机器跑不动立体的桌子</span>') : line('麻将桌', [['立体', false], ['平面', true]], () => save.flat, (v) => { save.flat = v; solid.setFlat(v); }));
   if (view.current()) nodes.push(line('托管，电脑替你打', [['开', true], ['关', false]], () => auto, setAuto));
   else if (!room && !guest) nodes.push(rowEnd(act('清掉所有进度', () => { save.match = {}; store(); drawLobby(); shut(); toast('进度清掉了，都从头打起'); })));
   nodes.push(rowEnd(act('换上自己的照片', () => OPEN.photos()), act('好了', shut, true)));
   dialog(nodes);
 }
+const rest = breaks.setup({
+  el, act,
+  playing: () => !$('table').hidden,
+  friends: () => !auto && !!(guest || room?.seats.some((s) => s.kind === 'peer')),
+  hand: setAuto,
+  chime: () => sfx.rest()
+});
+rest.set(save.rest);
 function showLast() {
   const v = view.current();
   if (!v?.last?.length) return toast('还没有上一轮');

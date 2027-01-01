@@ -75,6 +75,7 @@ export const play = {
   clatter: () => { for (let i = 0; i < 22; i++) clack(i * 0.03 + Math.random() * 0.02, 0.12 + Math.random() * 0.3); },
   call: () => { clack(0, 1.1); clack(0.06, 0.6); clack(0.1, 0.4); },
   hu: () => { for (let i = 0; i < 9; i++) clack(i * 0.028, 0.75 - i * 0.05); [392, 523, 784].forEach((f, i) => tone(0.2 + i * 0.07, f, 0.4, 0.08)); },
+  rest: () => [523, 392].forEach((f, i) => tone(i * 0.32, f, 1.4, 0.09, 'sine')),
   turn: () => tone(0, 660, 0.14, 0.05),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(i * 0.12, f, 0.4, 0.09)),
   lose: () => [440, 370, 311].forEach((f, i) => tone(i * 0.16, f, 0.4, 0.07))

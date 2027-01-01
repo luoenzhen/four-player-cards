@@ -25,6 +25,9 @@ const words = {
   知道了: 'Got it', '各地各桌的算法常有出入，这里按上面写的算。': 'House rules vary from place to place. This game scores exactly as written above.',
   出牌快慢: 'Speed', 慢: 'Slow', 正常: 'Normal', 快: 'Fast', '搓牌、洗牌': 'Shuffling', 自己来: 'By hand', 跳过动画: 'Skip animation', 音效: 'Sound effects', 背景音乐: 'Background music', 轻: 'Soft', 适中: 'Medium', 响: 'Loud', 开: 'On', 关: 'Off', '托管，电脑替你打': 'Let the computer play for you', 语言: 'Language', 麻将桌: 'Mahjong table', 立体: '3D', 平面: 'Flat',
   清掉所有进度: 'Clear all progress', '进度清掉了，都从头打起': 'Progress cleared. Every game starts from the beginning', 好了: 'Done', '这台机器跑不动立体的桌子': 'This device can’t run the 3D table',
+  歇一歇: 'Take a break', 真该歇歇了: 'Time for a real break', '起来走两步，喝口水，看看远处。牌桌在这儿等你。': 'Get up, walk around, drink some water and look at something far away. The table will wait for you.',
+  再玩一会儿: 'Play a bit more', 起来动一动: 'Take a break', '不歇了，接着打': 'Back to the game', 接着打: 'Back to the game', 歇好了: 'Well rested', 让电脑先替我打: 'Let the computer play for me', 连着玩半小时提醒我歇歇: 'Break reminder every 30 minutes',
+  '站起来，在屋里走几步': 'Stand up and walk around', 喝几口水: 'Drink some water', 两个肩膀往后转十圈: 'Roll your shoulders back ten times', '脖子慢慢往左、往右各转一下': 'Turn your head slowly left, then right', '看看窗外远处，让眼睛歇一歇': 'Look out of the window to rest your eyes',
   打的: 'discarded', 补杠的: 'added to a kong',
   还没有上一轮: 'No previous trick yet', 上一轮: 'Last trick', '离开房间？': 'Leave the room?', '你的牌会交给电脑接着打。用同一个链接还能回来。': 'The computer will play your hand. You can come back with the same link.', '离开牌桌？': 'Leave the table?', '这一局还没打完，离开就作废。之前打到几级不受影响。': 'This hand isn’t finished and will not count if you leave. Earlier progress is kept.',
   '关掉房间？': 'Close the room?', '还有朋友在房间里，关了大家都会退出。': 'Friends are still here. Closing the room sends everyone out.', 离开: 'Leave', 关掉: 'Close room', 留下: 'Stay',
@@ -77,6 +80,7 @@ const many = (n, w, ws = w + 's') => `${n} ${Number(n) === 1 ? w : ws}`;
 /** 手机上名牌窄，用短的说法。 */
 export const SHORT = { 庄: 'D', 缺万: 'no Char', 缺筒: 'no Dots', 缺条: 'no Bam' };
 export const PATTERNS = [
+  [re('你已经连着玩了 (?:(\\d+) 小时)? ?(?:(\\d+) 分钟)?。'), (t, h, m) => `You have been playing for ${[h && many(h, 'hour'), m && many(m, 'minute')].filter(Boolean).join(' ')}.`],
   [re('(.+)，四人牌桌'), '$1, Four-Player Table'],
   [re('来打牌，房号 (.+)'), 'Join my game. Room code $1'],
   [re('(.+)（掉线，电脑先打）'), '$1 (offline, computer playing)'],
