@@ -95,3 +95,27 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   for (const id of MJ_IDS) console.log(`${MJ[id].title} 三个真人，乱答加掉线：` + (await chaos(id, Math.min(25, N))));
 }
+{
+  // 吃碰杠的时候放大的那张，必须就是刚打出来的那张，四家看到的是同一张
+  const seen = { chi: 0, peng: 0, gang: 0 };
+  for (const id of ['taiwan', 'haerbin', 'sichuan', 'guobiao']) for (let g = 0; g < 6; g++) {
+    const t = new MjTable(id, freshMj(), { human: () => false, send() {}, opts: () => ({ speed: 2, quick: true }), saved() {} });
+    const stop = new Error('一局就够');
+    let last = null;
+    t.sleep = async function () {
+      const { S } = this;
+      if (S.open) throw stop;
+      if (S.call) {
+        const { tiles, hit, a, s } = S.call;
+        seen[a]++;
+        assert.equal(tiles[hit], last, '放大的不是刚打的那张');
+        assert.deepEqual(S.melds[s].at(-1).tiles.map((x) => x.t).sort((p, q) => p - q), [...tiles].sort((p, q) => p - q));
+        for (let me = 0; me < 4; me++) { const v = this.view(me).call; assert.equal((v.s + me) % 4, s); assert.equal(v.tiles[v.hit], last); }
+      }
+      if (S.last) last = S.last.t;
+    };
+    await t.play(t.match).catch((e) => { if (e !== stop) throw e; });
+  }
+  assert.ok(seen.chi && seen.peng && seen.gang, JSON.stringify(seen));
+  console.log('ok  吃碰杠放大的就是刚打的那张', JSON.stringify(seen));
+}

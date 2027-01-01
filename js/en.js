@@ -23,8 +23,9 @@ const words = {
   '随机数来自浏览器的加密级随机源；整副牌逐张随机交换，任何一种排列的机会都一样大。电脑打牌时不看别人的牌，也不看牌墙。': 'Random numbers come from the browser’s cryptographic source. Every position is swapped at random, so every possible order is equally likely. The computer players never look at your tiles or the wall.',
   '随机数来自浏览器的加密级随机源；整副牌逐张随机交换，任何一种排列的机会都一样大。不会为了多出炸弹而少洗，电脑出牌时也不看别人的牌。': 'Random numbers come from the browser’s cryptographic source. Every position is swapped at random, so every possible order is equally likely. The deck is never under-shuffled to create more bombs, and the computer players never look at your cards.',
   知道了: 'Got it', '各地各桌的算法常有出入，这里按上面写的算。': 'House rules vary from place to place. This game scores exactly as written above.',
-  出牌快慢: 'Speed', 慢: 'Slow', 正常: 'Normal', 快: 'Fast', '搓牌、洗牌': 'Shuffling', 自己来: 'By hand', 跳过动画: 'Skip animation', 声音: 'Sound', 开: 'On', 关: 'Off', '托管，电脑替你打': 'Let the computer play for you', 语言: 'Language', 麻将桌: 'Mahjong table', 立体: '3D', 平面: 'Flat',
+  出牌快慢: 'Speed', 慢: 'Slow', 正常: 'Normal', 快: 'Fast', '搓牌、洗牌': 'Shuffling', 自己来: 'By hand', 跳过动画: 'Skip animation', 音效: 'Sound effects', 背景音乐: 'Background music', 轻: 'Soft', 适中: 'Medium', 响: 'Loud', 开: 'On', 关: 'Off', '托管，电脑替你打': 'Let the computer play for you', 语言: 'Language', 麻将桌: 'Mahjong table', 立体: '3D', 平面: 'Flat',
   清掉所有进度: 'Clear all progress', '进度清掉了，都从头打起': 'Progress cleared. Every game starts from the beginning', 好了: 'Done', '这台机器跑不动立体的桌子': 'This device can’t run the 3D table',
+  打的: 'discarded', 补杠的: 'added to a kong',
   还没有上一轮: 'No previous trick yet', 上一轮: 'Last trick', '离开房间？': 'Leave the room?', '你的牌会交给电脑接着打。用同一个链接还能回来。': 'The computer will play your hand. You can come back with the same link.', '离开牌桌？': 'Leave the table?', '这一局还没打完，离开就作废。之前打到几级不受影响。': 'This hand isn’t finished and will not count if you leave. Earlier progress is kept.',
   '关掉房间？': 'Close the room?', '还有朋友在房间里，关了大家都会退出。': 'Friends are still here. Closing the room sends everyone out.', 离开: 'Leave', 关掉: 'Close room', 留下: 'Stay',
   // 照片

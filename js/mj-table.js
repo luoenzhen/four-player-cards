@@ -23,7 +23,7 @@ export class MjTable extends Table {
     this.S = {
       phase: '', pose: null, deck: [], wall: [], hands: by(() => []), drawn: [null, null, null, null], melds: by(() => []), river: by(() => []), flowers: by(() => []),
       out: [null, null, null, null], lock: [false, false, false, false], que: [-1, -1, -1, -1], passed: [-1, -1, -1, -1], open: false, extra: null, bao: null, last: null,
-      dice: null, dealer: -1, says: ['', '', '', ''], now: -1, note: '', round: 0, fx: this.S?.fx || null, result: null, delta: [0, 0, 0, 0]
+      dice: null, dealer: -1, says: ['', '', '', ''], now: -1, note: '', round: 0, fx: this.S?.fx || null, result: null, call: null, delta: [0, 0, 0, 0]
     };
     this.lines = [];
     this.wins = [];
@@ -50,7 +50,7 @@ export class MjTable extends Table {
       wall: { left: S.wall.length, all: this.all || 0, from: rel(S.breakSeat ?? -1), skip: S.skip || 0, tail: S.tail || 0, keep: V.reserve },
       dice: S.dice, dealer: rel(S.dealer), round: V.rotate ? S.round : -1, lian: S.lian || 0,
       points: SEATS.map((r) => score[at(r)] + S.delta[at(r)]),
-      says: SEATS.map((r) => S.says[at(r)]), now: rel(S.now), note: S.note,
+      says: SEATS.map((r) => S.says[at(r)]), call: S.call && { ...S.call, s: rel(S.call.s) }, now: rel(S.now), note: S.note,
       waits: this.nowWaits(me), info: this.info(me), fx: S.fx, toast: this.toasts[me], ask: a && { n: a.n, ...a.req }, offers: [], result: S.result && S.result(me)
     };
   }
@@ -578,7 +578,7 @@ export class MjTable extends Table {
       let v;
       if (!this.port.human(s)) v = bot();
       else {
-        v = await this.ask(s, { type: 'mj', mode: 'claim', tile: [this.k.get(x.id), t], from: (from - s + 4) % 4, hu: o.hu && o.hu.total, acts: o.acts, note: '' }, bot, (q) => {
+        v = await this.ask(s, { type: 'mj', mode: 'claim', tile: [this.k.get(x.id), t], from: (from - s + 4) % 4, rob, hu: o.hu && o.hu.total, acts: o.acts, note: '' }, bot, (q) => {
           if (q === DROP) return { a: 'pass', off: true };
           if (!Array.isArray(q)) return undefined;
           if (q[0] === 'pass') return { a: 'pass' };
@@ -618,9 +618,13 @@ export class MjTable extends Table {
     S.passed[s] = -1;
     S.says = ['', '', '', ''];
     S.says[s] = { chi: '吃', peng: '碰', gang: '杠' }[a] + (v.ready ? '听' : '');
+    // 要来的这张放大给大家看，hit 是它在这副牌里排第几
+    const shape = meldTiles({ type: a === 'gang' ? 'ming' : a, k });
+    S.call = { s, a, tiles: shape, hit: a === 'chi' ? x.t - k : 1 };
     this.fx('call');
     this.show();
-    await this.sleep(620);
+    await this.sleep(1000);
+    S.call = null;
     if (a !== 'gang') { S.says[s] = ''; return { s, how: 'claim', must: !!v.ready }; }
     this.gangPay(s, 'ming', from, k);
     S.says[s] = '';

@@ -39,6 +39,7 @@ export function reset() {
   hand = [];
   $('mjmid').hidden = true;
   $('mjtip').hidden = true;
+  $('mjbig').hidden = true;
   $('mjwall').replaceChildren();
   if (solid.ready()) solid.gl.clear();
 }
@@ -584,6 +585,41 @@ function hud() {
   note.style.left = W / 2 + 'px';
   note.style.top = (V.extra ? cy - (small ? 46 : G.u * 2) : V.pose ? G.barY - 48 : G.barY - (small ? 34 : 42)) + 'px';
   tips();
+  big();
+}
+/** 别人打的牌你能要的时候、有人吃碰杠的时候，把那张牌放大。 */
+function big() {
+  const box = $('mjbig');
+  const { W, H, small, tall } = G;
+  const ask = V.ask?.mode === 'claim' ? V.ask : null;
+  const call = !ask && V.call;
+  $('table').classList.toggle('calling', !!call); // 手机上地方小，座位边的“碰”字让一让
+  box.hidden = !!V.pose || V.open || !(ask || call);
+  if (box.hidden) { box.dataset.h = ''; return; }
+  const flat = small && !tall; // 横着的手机，中间没有空地
+  const w = Math.round(small ? (flat ? 52 : 68) : clamp(H * 0.115, 80, 124));
+  const s = ask ? ask.from : call.s;
+  const who = s && V.names?.[s] ? esc(V.names[s]) : tr(SEAT[s]);
+  const t = ask ? ask.tile[1] : call.tiles[call.hit];
+  const word = ask ? (ask.rob ? '补杠的' : '打的') : { chi: '吃', peng: '碰', gang: '杠' }[call.a];
+  const key = JSON.stringify([ask ? ask.n : 0, call, w, who, lang()]);
+  if (box.dataset.h !== key) {
+    box.dataset.h = key;
+    const row = el('div', 'row3');
+    if (ask) row.append(tileMini(t, w, 'hit'));
+    else call.tiles.forEach((q, i) => row.append(tileMini(q, i === call.hit ? w : Math.round(w * 0.58), i === call.hit ? 'hit' : '')));
+    box.replaceChildren(row, el('p', '', `${who} <b>${tr(word)}</b>${small ? '' : ' ' + tr(tileName(t))}`));
+    box.classList.toggle('called', !!call);
+  }
+  let x = G.cx;
+  let y = G.cy;
+  if (flat && ask) {
+    // 放在那排按钮的左边
+    x = Math.max(w / 2 + 8, $('bar').firstChild ? $('bar').firstChild.getBoundingClientRect().left - w / 2 - 22 : W * 0.25);
+    y = G.handTop - box.offsetHeight / 2 - 6;
+  }
+  box.style.left = x + 'px';
+  box.style.top = y + 'px';
 }
 /** 选中一张牌时，看看打掉它听什么；没选的时候看现在听什么。 */
 function tips() {

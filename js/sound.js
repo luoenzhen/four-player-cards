@@ -1,14 +1,19 @@
 // 声音都是现场合成的，不用下载音频文件。
 let ctx = null;
 export const sound = { on: true };
-function ac() {
-  if (!sound.on) return null;
+/** 音效和背景音乐共用一个声音环境。 */
+export function context() {
   try {
-    ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === 'suspended') ctx.resume();
+    if (!ctx) {
+      // 苹果手机上：不打断正在放的歌，也听静音键的
+      try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* 老一点的系统没有 */ }
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
     return ctx;
   } catch { return null; }
 }
+const ac = () => (sound.on ? context() : null);
 let noise = null;
 function hiss(at, len, freq, gain) {
   const a = ac();
