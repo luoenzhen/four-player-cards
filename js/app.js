@@ -24,7 +24,7 @@ const alone = (id) => isMj(id) || id === 'doudizhu'; // 各打各的，没有搭
 
 // ---------- 存档 ----------
 const KEY = 'four-player-cards';
-const save = { speed: 1, sound: true, music: true, loud: 2, rest: true, quick: false, name: '', token: '', lang: '', flat: false, match: {} };
+const save = { speed: 1, sound: true, music: true, loud: 2, rest: 30, restLong: 2, quick: false, name: '', token: '', lang: '', flat: false, match: {} };
 // 存档坏了也不能让页面打不开：每一项单独检查，不对就用默认的。
 try {
   const old = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
@@ -32,7 +32,9 @@ try {
   if (typeof old.sound === 'boolean') save.sound = old.sound;
   if (typeof old.music === 'boolean') save.music = old.music;
   if ([1, 2, 3].includes(old.loud)) save.loud = old.loud;
-  if (typeof old.rest === 'boolean') save.rest = old.rest;
+  if (old.rest === false || old.rest === 0) save.rest = 0;
+  if (breaks.OFTEN.includes(old.rest)) save.rest = old.rest;
+  if (breaks.LONG.includes(old.restLong)) save.restLong = old.restLong;
   if (typeof old.quick === 'boolean') save.quick = old.quick;
   if (['zh', 'en'].includes(old.lang)) save.lang = old.lang;
   if (typeof old.flat === 'boolean') save.flat = old.flat;
@@ -507,7 +509,8 @@ function showSettings() {
   }
   nodes.push(line('背景音乐', [['轻', 1], ['适中', 2], ['响', 3], ['关', 0]], () => (save.music ? save.loud : 0), playMusic));
   nodes.push(line('音效', [['开', true], ['关', false]], () => save.sound, (v) => { save.sound = sound.on = v; }));
-  nodes.push(line('连着玩半小时提醒我歇歇', [['开', true], ['关', false]], () => save.rest, (v) => { save.rest = v; rest.set(v); }));
+  nodes.push(line('连着玩多久提醒我歇歇', [...breaks.OFTEN.map((n) => [`${n} 分钟`, n]), ['关', 0]], () => save.rest, (v) => { save.rest = v; rest.set(v, save.restLong, true); }),
+    line('每次歇多久', breaks.LONG.map((n) => [`${n} 分钟`, n]), () => save.restLong, (v) => { save.restLong = v; rest.set(save.rest, v); }));
   if (!view.current() || isMj(view.current().game)) nodes.push(solid.broken() ? el('div', 'set', '<span>麻将桌</span><span>这台机器跑不动立体的桌子</span>') : line('麻将桌', [['立体', false], ['平面', true]], () => save.flat, (v) => { save.flat = v; solid.setFlat(v); }));
   if (view.current()) nodes.push(line('托管，电脑替你打', [['开', true], ['关', false]], () => auto, setAuto));
   else if (!room && !guest) nodes.push(rowEnd(act('清掉所有进度', () => { save.match = {}; store(); drawLobby(); shut(); toast('进度清掉了，都从头打起'); })));
@@ -521,7 +524,7 @@ const rest = breaks.setup({
   hand: setAuto,
   chime: () => sfx.rest()
 });
-rest.set(save.rest);
+rest.set(save.rest, save.restLong);
 function showLast() {
   const v = view.current();
   if (!v?.last?.length) return toast('还没有上一轮');
