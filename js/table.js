@@ -288,7 +288,7 @@ export class Table {
       let p = await this.askClimb(R, H, s);
       let r;
       if (p) {
-        const ref = judge.rule(id, R.level, p.cards, H.ref);
+        const ref = judge.rule(id, R.level, p.cards, H.ref, p);
         r = H.play(p);
         p = H.last;
         H.ref = r.cleared ? null : ref;
@@ -353,7 +353,7 @@ export class Table {
   }
   /** 裁判同不同意这手牌：能不能出、算什么牌型，都要和游戏说的一样。 */
   fair(R, H, p) {
-    const ref = judge.rule(this.id, R.level, p.cards, H.ref);
+    const ref = judge.rule(this.id, R.level, p.cards, H.ref, p);
     if (judge.sameKind(p, ref)) return true;
     judge.dispute(`${this.id} 打 ${R.level}，游戏说 ${p.type}，裁判说 ${ref ? ref[0] : '不成立'}`, p.cards.map((c) => c.s + c.r));
     return false;
@@ -362,7 +362,7 @@ export class Table {
   agreed(R, H, s) {
     const p = H.think(s);
     if (!p || this.fair(R, H, p)) return p;
-    const other = options(R, H.hands[s], H.prev).find((q) => judge.sameKind(q, judge.rule(this.id, R.level, q.cards, H.ref)));
+    const other = options(R, H.hands[s], H.prev).find((q) => judge.sameKind(q, judge.rule(this.id, R.level, q.cards, H.ref, q)));
     if (other || H.prev) return other || null;
     return resolve(R, [H.hands[s].slice().sort((a, b) => R.ord(a.r) - R.ord(b.r))[0]], null);
   }

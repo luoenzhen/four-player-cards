@@ -6,7 +6,9 @@
 <title>四人牌桌</title>
 <meta name="description" content="打四十分、八十分、大怪路子、四人斗地主、掼蛋，还有六种地方麻将。缺人电脑补。">
 <meta name="theme-color" content="#2A180E">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23174640'/%3E%3Cpath d='M12 4C9.5 7.8 5 10.5 5 14.2 5 16.4 6.6 17.8 8.4 17.8 9.8 17.8 10.9 17.1 11.5 16 11.3 18 10.6 19.2 9.4 20L14.6 20C13.4 19.2 12.7 18 12.5 16 13.1 17.1 14.2 17.8 15.6 17.8 17.4 17.8 19 16.4 19 14.2 19 10.5 14.5 7.8 12 4Z' fill='%23F3EEE2'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="img/icon.svg">
+<link rel="alternate icon" type="image/png" sizes="512x512" href="img/icon-512.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@700;900&family=Rokkitt:wght@700&display=swap">
@@ -17,7 +19,7 @@
 
 <main id="lobby">
   <header>
-    <div><h1>四人牌桌</h1><p>选一种玩法就开打，另外三家是电脑。</p></div>
+    <div class="brand"><img src="img/logo.svg" alt="" width="96" height="96"><div><h1>四人牌桌</h1><p>选一种玩法就开打，另外三家是电脑。</p></div></div>
     <div class="acts"><button class="btn lang" data-open="lang"><span lang="en">English</span><span lang="zh">中文</span></button><button class="btn" data-open="join">输入房号加入</button><button class="btn main" data-open="open">开房间，叫朋友来</button></div>
   </header>
   <div id="games"></div>

@@ -456,7 +456,7 @@ function present(a) {
     const prev = a.prev && { ...a.prev, cards: { length: a.prev.n } };
     check = (cs) => {
       const r = resolve(R, cs, prev);
-      if (r && !sameKind(r, rule(V.game, R.level, cs, a.prev?.ref || null))) return { ok: false, why: '这手牌两套规则说法不一样，换一手出' };
+      if (r && !sameKind(r, rule(V.game, R.level, cs, a.prev?.ref || null, r))) return { ok: false, why: '这手牌两套规则说法不一样，换一手出' };
       if (r) return { ok: true, name: '出 ' + playLabel(R, r) };
       return { ok: false, why: resolve(R, cs, null) ? '压不住桌上的牌' : '这几张不成牌型' };
     };

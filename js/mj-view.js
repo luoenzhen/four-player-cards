@@ -274,6 +274,8 @@ function wide() {
     lay(k, t, 'up', [0, 3, 2, 1][s], cx + x, cy + y, r * 0.985, 200 + Math.round(y / 4) + (s === 1 ? cols - (i % cols) : i % cols), riverCls(k, t));
   }));
   if (showWall) wall(cx, cy, wallAt, u);
+  // 宝牌单独放在自己左手边的空角上，听了牌才翻开给你看
+  if (V.bao) { const [k, t] = tileOf(V.bao); lay(k, t, t >= 0 ? 'up' : 'down', 0, cx - 5.2 * u, cy + 5.2 * u, u * 1.1, 420, t >= 0 ? 'fresh' : ''); }
   // 对家
   const back = V.hands[2];
   const y2 = cy - handAt - 0.35 * u;
@@ -343,7 +345,7 @@ const sameAs = (t) => { if (sel.size !== 1 || !pick) return false; const [k] = s
 function blooms(s, x, y, w, per, dir) {
   V.flowers[s].forEach(([k, t], i) => place(k, t, 'up', 0, x + dir * ((i % per) + 0.5) * w, y + Math.floor(i / per) * w * 1.42 + w * 0.7, w * 0.96, 420 + i, ''));
 }
-/** 摸马、扎鸟、开杠翻出来的牌，摆在正中间。 */
+/** 摸马翻出来的牌，摆在正中间。 */
 function extra(x, y, w) {
   if (!V.extra) return;
   V.extra.tiles.forEach(([k, t], i, a) => place(k, t, 'up', 0, x + (i - (a.length - 1) / 2) * w * 1.1, y, w, 560 + i, 'fresh'));
@@ -400,7 +402,7 @@ function compact() {
       const h2 = 30 + strip(2, W - 2 * pad) + wrap(count(2), wideCols) * u * RP;
       const hs = [1, 3].map((s) => 30 + strip(s, sideW) + wrap(count(s), sideCols) * u * RP);
       const h0 = wrap(count(0), wideCols) * u * RP + (ownM ? stripRows(0, W - 2 * pad, G.mw) * G.mw * 1.45 + 4 : 0);
-      const mid = Math.max(...hs, 84);
+      const mid = Math.max(...hs, V.bao ? 116 : 84);
       const sum = h2 + mid + h0 + 22;
       B = { u, m, wideCols, sideCols, sideW, h2, mid, h0, top };
       if (sum <= bottom - top) { B.slack = bottom - top - sum; break; }
@@ -461,6 +463,12 @@ function compact() {
       river(s, x, q, side, u, sideCols);
     }
     places[0] = { x: 10, y: G.barY + 4, at: 'left', hide: true };
+  }
+  // 宝牌挨着中间的盘
+  if (V.bao) {
+    const [k, t] = tileOf(V.bao);
+    if (tall) G.cy -= 20;
+    place(k, t, t >= 0 ? 'up' : 'down', 0, tall ? G.cx : G.cx + G.mid[0] / 2 + 20, tall ? G.cy + G.mid[1] / 2 + 22 : G.cy, 24, 420, t >= 0 ? 'fresh' : '');
   }
   // 手里的牌不摊开就藏在名牌后面
   for (const s of [1, 2, 3]) {
@@ -526,7 +534,7 @@ function hud() {
     const d = seats.children[s];
     const name = s && V.names?.[s] ? esc(V.names[s]) : tr(SEAT[s]);
     const wind = V.dealer >= 0 ? tr(WIND[(s - V.dealer + 4) % 4]) : '·';
-    const bits = [V.dealer === s ? '庄' : '', V.que[s] >= 0 ? '缺' + '万筒条'[V.que[s]] : '', V.lock[s] ? (V.game === 'shanghai' ? '敲了' : '开过杠') : '', V.out[s] ? (small ? '已胡' : esc(V.out[s])) : '', V.tags?.[s] ? esc(V.tags[s]) : ''].filter(Boolean).map((x) => (lang() === 'en' && W < 1250 && SHORT[x]) || tr(x)).join(lang() === 'en' ? ', ' : ' ');
+    const bits = [V.dealer === s ? '庄' : '', V.que[s] >= 0 ? '缺' + '万筒条'[V.que[s]] : '', V.lock[s] ? (V.game === 'shanghai' ? '敲了' : '听了') : '', V.out[s] ? (small ? '已胡' : esc(V.out[s])) : '', V.tags?.[s] ? esc(V.tags[s]) : ''].filter(Boolean).map((x) => (lang() === 'en' && W < 1250 && SHORT[x]) || tr(x)).join(lang() === 'en' ? ', ' : ' ');
     const p = V.points[s];
     const pic = pics[(V.me + s) % 4];
     const html = `<em${pic ? ' class="pic"' : ''}>${pic ? '' : wind}</em><strong>${name}</strong><b class="pt">${p > 0 ? '+' : ''}${p}</b>${bits ? `<span>${bits}</span>` : ''}`;
@@ -566,7 +574,7 @@ function hud() {
   }
   const [mw, mh] = small ? G.mid || [72, 84] : [G.half * 2 - 6, G.half * 2 - 6];
   Object.assign(m.style, { left: cx + 'px', top: cy + 'px', width: mw + 'px', height: mh + 'px', fontSize: (small ? 13 : clamp(G.u * 0.42, 12, 18)) + 'px' });
-  const info = `<b class="t">${esc(tr(hooks.title(V.game)))}</b>` + (small ? V.info.slice(-1) : V.info).map(([k, v]) => `<div><i>${rich(k)}</i><strong>${rich(v)}</strong></div>`).join('') + (small && !V.pose ? `<div><i>${tr('我的分')}</i><strong>${V.points[0]}</strong></div>` : '');
+  const info = `<b class="t">${esc(tr(hooks.title(V.game)))}</b>` + (small ? V.info.filter(([k]) => k === '庄家' || (k === '宝牌' && V.lock[0])) : V.info).map(([k, v]) => `<div><i>${rich(k)}</i><strong>${rich(v)}</strong></div>`).join('') + (small && !V.pose ? `<div><i>${tr('我的分')}</i><strong>${V.points[0]}</strong></div>` : '');
   setHtml($('info'), info);
   $('score').replaceChildren();
   delete $('score').dataset.h;
@@ -635,7 +643,7 @@ function present(a) {
     const word = { gang: '杠', peng: '碰', chi: '吃' };
     bar(
       a.hu && button('胡 ' + a.hu, () => done(['hu']), true),
-      ...a.acts.map((o) => button(o.open ? '开杠' : o.a === 'gang' && a.acts.some((q) => q.open) ? '补张' : word[o.a], () => done([o.a, o.k, o.open]), false, o.a === 'chi' ? [o.k, o.k + 1, o.k + 2].filter((t, i, l) => t !== a.tile[1]) : null)),
+      ...a.acts.map((o) => button(word[o.a] + (o.ready ? '听' : ''), () => done([o.a, o.k, !!o.ready]), false, o.a === 'chi' ? [o.k, o.k + 1, o.k + 2].filter((t, i, l) => t !== a.tile[1]) : null)),
       button('过', () => done(['pass']))
     );
     sfx.turn();
@@ -652,13 +660,14 @@ function present(a) {
   }
   // 轮到自己
   const ok = new Set(a.ok);
-  let ready = false;
+  let ready = !!a.must;
+  const say = V.game === 'shanghai' ? '敲' : '听牌';
   const drop = (k) => done(['drop', k, ready]);
   const usable = () => (ready ? new Set(a.ready) : ok);
   pick = { max: 1, dim: (x) => !usable().has(x.k), drop };
   const locked = V.lock[0];
   const go = button('打出', () => { const [k] = sel; if (k === undefined) toast('先选一张牌'); else drop(k); }, !a.hu);
-  const knock = a.ready.length ? button('敲', () => {
+  const knock = a.ready.length && !a.must ? button(say, () => {
     ready = !ready;
     knock.setAttribute('aria-pressed', ready);
     if (ready) { sel.clear(); if (a.ready.length && new Set(hand.filter((x) => a.ready.includes(x.k)).map((x) => x.t)).size === 1) sel.add(a.ready[0]); }
@@ -670,14 +679,14 @@ function present(a) {
     const [k] = sel;
     const t = hand.find((x) => x.k === k)?.t;
     go.disabled = t === undefined;
-    go.textContent = tr(t === undefined ? (ready ? '选一张敲' : '打出') : (ready ? '敲，打' : '打') + tileName(t));
+    go.textContent = tr(t === undefined ? (ready ? '选一张' + say : '打出') : (ready ? say + '，打' : '打') + tileName(t));
   };
-  if (locked) return bar(a.hu && button('胡 ' + a.hu, () => done(['hu']), true), button('不胡，打出去', () => done(['drop', a.ok[0]])));
+  if (locked) return bar(a.hu && button('胡 ' + a.hu, () => done(['hu']), true), ...a.gangs.map((g) => button('杠', () => done(['gang', g.t]), !a.hu, [g.t])), button(a.hu ? '不胡，打出去' : '不杠，打出去', () => done(['drop', a.ok[0]])));
   bar(
     a.hu && button('胡 ' + a.hu, () => done(['hu']), true),
-    ...a.gangs.map((g) => button(g.open ? '开杠' : a.gangs.some((q) => q.open) ? '补张' : '杠', () => done(['gang', g.t, g.open]), false, [g.t])),
+    ...a.gangs.map((g) => button('杠', () => done(['gang', g.t]), false, [g.t])),
     knock,
-    a.hint !== null && a.hint !== undefined && button('提示', () => { ready = false; knock?.setAttribute('aria-pressed', 'false'); sel = new Set([a.hint]); sfx.pick(); layout(); pick.changed(); }),
+    a.hint !== null && a.hint !== undefined && button('提示', () => { ready = !!a.must; knock?.setAttribute('aria-pressed', 'false'); sel = new Set([a.hint]); sfx.pick(); layout(); pick.changed(); }),
     go
   );
   pick.changed();

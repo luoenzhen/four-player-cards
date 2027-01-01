@@ -100,13 +100,17 @@ export function outranks(a, b) {
   if (a[1] !== b[1]) return a[1] > b[1];
   return cmp(a[2], b[2]) > 0;
 }
-/** 这几张能不能压住 prev（没有 prev 就是能不能领出）。能就返回算到的最大牌型，不能返回 null。 */
-export function rule(game, level, cards, prev) {
+const kindOf = (p) => (p.bomb ? 'bomb' : p.group);
+/**
+ * 这几张能不能压住 prev（没有 prev 就是能不能领出）。能就返回算到的最大牌型，不能返回 null。
+ * 两种读法一样大时（KK AA 加两张百搭：三连对 QKA 或钢板 KA），按 said 报的那种核对。
+ */
+export function rule(game, level, cards, prev, said) {
   const list = readings(game, level, cards).filter((x) => !prev || outranks(x, prev));
-  return list.sort((a, b) => (a[0] === 'bomb') - (b[0] === 'bomb') || a[1] - b[1] || (a[0] === b[0] ? cmp(a[2], b[2]) : 0)).pop() || null;
+  return list.sort((a, b) => (a[0] === 'bomb') - (b[0] === 'bomb') || a[1] - b[1] || (Array.isArray(a[2]) === Array.isArray(b[2]) ? cmp(a[2], b[2]) : 0) || (said ? (a[0] === kindOf(said)) - (b[0] === kindOf(said)) : 0)).pop() || null;
 }
 /** 游戏给出的牌型 p 和裁判的说法 ref 是不是一回事。 */
-export const sameKind = (p, ref) => !!p === !!ref && (!p || (p.bomb ? 'bomb' : p.group) === ref[0]);
+export const sameKind = (p, ref) => !!p === !!ref && (!p || kindOf(p) === ref[0]);
 
 // ---------- 四十分、八十分 ----------
 // 每一门牌从小到大写成一张表，拖拉机就是表里紧挨着的对子。
@@ -165,7 +169,7 @@ export function mayFollow(level, suit, hand, lead, cards) {
 
 // ---------- 麻将 ----------
 /** 手里这些牌（不含吃碰杠）能不能拆成顺子、刻子加一对将：从最小的一张开始硬拆。 */
-export function complete(tiles, pairOk = () => true) {
+export function complete(tiles) {
   const a = tiles.slice().sort((x, y) => x - y);
   if (a.length % 3 !== 2) return false;
   const strip = (l) => {
@@ -179,7 +183,7 @@ export function complete(tiles, pairOk = () => true) {
     }
     return false;
   };
-  return a.some((p, i) => p === a[i + 1] && p !== a[i - 1] && pairOk(p) && strip(a.filter((_, q) => q !== i && q !== i + 1)));
+  return a.some((p, i) => p === a[i + 1] && p !== a[i - 1] && strip(a.filter((_, q) => q !== i && q !== i + 1)));
 }
 const times = (tiles) => { const m = new Map(); for (const t of tiles) m.set(t, (m.get(t) || 0) + 1); return m; };
 const KNIT = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((p) => p.flatMap((r, s) => [0, 3, 6].map((x) => s * 9 + r + x)));
@@ -188,22 +192,28 @@ export function winning(game, hand, melds = [], que = -1) {
   const m = times(hand);
   const all = hand.concat(...melds.map((x) => x.tiles));
   const door = (t) => (t < 27 ? Math.floor(t / 9) : 3);
-  const jiang = (t) => t < 27 && [1, 4, 7].includes(t % 9);
   const none = !melds.length;
   if (hand.length !== (game === 'taiwan' ? 17 : 14) - melds.length * 3) return false;
   if ([...times(all).values()].some((n) => n > 4)) return false;
   if (game === 'sichuan' && all.some((t) => door(t) === que)) return false;
-  if (none && game !== 'taiwan' && [...m.values()].every((n) => n % 2 === 0)) return true;
+  if (none && game !== 'taiwan' && game !== 'haerbin' && [...m.values()].every((n) => n % 2 === 0)) return true;
   const ends = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
   if (none && (game === 'guangdong' || game === 'guobiao') && ends.every((t) => m.has(t)) && hand.every((t) => ends.includes(t))) return true;
-  if (game === 'changsha') {
-    if (all.every(jiang)) return true; // 将将胡不讲牌型
-    if (!complete(hand)) return false;
-    // 清一色、全求人、碰碰胡什么将都行，其他要二五八做将
-    if (new Set(all.map(door)).size === 1 || hand.length === 2) return true;
-    const n = [...m.values()].sort();
-    if (melds.every((x) => x.type !== 'chi') && n[0] === 2 && n.slice(1).every((x) => x === 3)) return true;
-    return complete(hand, jiang);
+  if (game === 'haerbin') {
+    // 把每一种拆法都摊开，一条条对
+    if (melds.length > 3 || !melds.some((x) => x.type !== 'an')) return false;
+    if (new Set(all.filter((t) => t < 27).map(door)).size < 2 || !all.some((t) => ends.includes(t))) return false;
+    const took = (l, x) => { const r = l.slice(); for (const t of x) { const i = r.indexOf(t); if (i < 0) return null; r.splice(i, 1); } return r; };
+    const walk = (l, run, set) => {
+      if (!l.length) return run && set;
+      const t = Math.min(...l);
+      const three = took(l, [t, t, t]);
+      const row = t < 27 && t % 9 < 7 ? took(l, [t, t + 1, t + 2]) : null;
+      return (three && walk(three, run, true)) || (row && walk(row, true, set)) || false;
+    };
+    const run = melds.some((x) => x.type === 'chi');
+    const set = melds.some((x) => x.type !== 'chi');
+    return [...m.keys()].some((t) => { const l = took(hand, [t, t]); return l && walk(l, run, set || t === 31); });
   }
   if (complete(hand)) return true;
   if (game === 'guobiao') {

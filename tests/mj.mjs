@@ -15,9 +15,10 @@ class Fast extends MjTable {
     const eat = (l) => l.forEach((x) => { n++; ids.add(x.id); });
     eat(S.wall);
     [0, 1, 2, 3].forEach((s) => { eat(S.hands[s]); eat(S.river[s]); eat(S.flowers[s]); S.melds[s].forEach((m) => eat(m.tiles)); });
+    if (S.bao) eat([S.bao]);
     if (S.extra) eat(S.extra.tiles.filter((x) => !ids.has(x.id)));
     assert.equal(ids.size, n, '有牌重复');
-    if (!this.horsesGone && !S.extra && !V.horses && !V.bird) assert.equal(n, this.all, V.id + ' 少了牌');
+    if (!this.horsesGone && !S.extra && !V.horses) assert.equal(n, this.all, V.id + ' 少了牌');
   }
 }
 export async function play(id, n, each) {
@@ -65,8 +66,8 @@ async function chaos(id, n) {
       const junk = [null, 5, 'x', [], ['hu'], ['drop', -1], ['drop', 9999, true], ['gang', 3, true], ['chi', 40], {}, ['peng'], [[1]], [1, 2, 3], own.slice(0, 3)];
       const real = a.type === 'result' ? true : a.type === 'choice' ? a.options[R(a.options.length)][1]
         : a.mode === 'swap' ? a.hint
-          : a.mode === 'claim' ? (R(3) ? ['pass'] : a.hu ? ['hu'] : [a.acts[0].a, a.acts[0].k, a.acts[0].open])
-            : a.hu && R(4) ? ['hu'] : a.gangs.length && R(2) ? ['gang', a.gangs[0].t, a.gangs[0].open] : ['drop', a.ok[R(a.ok.length)], R(2) === 0];
+          : a.mode === 'claim' ? (R(3) ? ['pass'] : a.hu ? ['hu'] : [a.acts[0].a, a.acts[0].k, a.acts[0].ready])
+            : a.hu && R(4) ? ['hu'] : a.gangs.length && R(2) ? ['gang', a.gangs[0].t] : ['drop', a.ok[R(a.ok.length)], R(2) === 0];
       const wrong = R(4) === 0 && a.type !== 'result';
       if (wrong) bad++;
       if (R(60) === 0) off = off < 0 ? R(3) : -1;
@@ -86,7 +87,7 @@ async function chaos(id, n) {
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   for (const id of MJ_IDS) {
-    assert.equal(new Set(newTiles(MJ[id]).map((x) => x.id)).size, { sichuan: 108, changsha: 108, guangdong: 136 }[id] || 144);
+    assert.equal(new Set(newTiles(MJ[id]).map((x) => x.id)).size, { sichuan: 108, haerbin: 112, guangdong: 136 }[id] || 144);
     const t0 = Date.now();
     const st = await play(id, N);
     const top = Object.entries(st.names).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + v).join(' ');

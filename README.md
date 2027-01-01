@@ -1,6 +1,8 @@
+<img src="img/icon-512.png" alt="" width="96">
+
 # 四人牌桌
 
-网页版四人牌：四十分、八十分、大怪路子、斗地主（四人版）、掼蛋；麻将有四川血战到底、广东推倒胡、上海敲麻、长沙、国标、台湾十六张。一个人能和电脑打，也能开房间叫朋友来，空位由电脑补上。
+网页版四人牌：四十分、八十分、大怪路子、斗地主（四人版）、掼蛋；麻将有四川血战到底、广东推倒胡、上海敲麻、哈尔滨、国标、台湾十六张。一个人能和电脑打，也能开房间叫朋友来，空位由电脑补上。
 
 线上：https://luoenzhen.github.io/four-player-cards/
 
@@ -71,7 +73,7 @@ Fisher–Yates，随机数来自 `crypto.getRandomValues`，超出整倍数的�
 [四川血战到底](https://www.bilibili.com/opus/781492105988014102)、
 [广东推倒胡](https://hi8.com/g/guangdongmajiang)、
 [上海敲麻](https://jingyan.baidu.com/article/851fbc379d3c103e1f15ab09.html)、
-[长沙麻将](https://game.xiaomi.com/viewpoint/1325360211_1607073438661_11)、
+哈尔滨麻将（[JJ](https://www.jj.cn/news/320/20111024100300019327.shtml)、[小米游戏中心](https://game.xiaomi.com/viewpoint/1102527599_1530265751882_13)、[87G](https://www.87g.com/zixun/25103.html)）、
 [国标](https://www.bilibili.com/opus/1193442755832971266)、
 [台湾十六张](https://kikinote.net/107381)。
 国标的算番和 [PyMahjongGB](https://pypi.org/project/PyMahjongGB/) 比对过 18 万手牌，分数全部一样。

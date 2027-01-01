@@ -77,7 +77,6 @@ function suitTable(cs, runs, pairs) {
   return T;
 }
 const ANY = 511;
-export const JIANG = 0b010010010; // 二五八
 /** 离 need 副加一对将还差几张。0 = 已经成了，1 = 听牌。keep(门) 为假的牌当作没有。 */
 export function away(c, need, keep = null, pairs = ANY) {
   let cur = new Int8Array(12).fill(NONE);

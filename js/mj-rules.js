@@ -1,5 +1,5 @@
 // 六种打法的规矩：用哪些牌、能不能吃、怎么算和、各家付多少。
-import { splits, sevenPairs, thirteen, suitOf, isEnd, away, awayPungs, awayPairs, awayThirteen, JIANG, KNIT, counts } from './mj-tiles.js';
+import { splits, sevenPairs, thirteen, suitOf, isEnd, away, awayPungs, awayPairs, awayThirteen, KNIT, counts } from './mj-tiles.js';
 import { guobiao, shapeGB, FAN } from './mj-guobiao.js';
 
 const span = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
@@ -180,55 +180,48 @@ const GUANGDONG = {
   gang: (type) => (type === 'ming' ? { one: 3 } : { all: type === 'an' ? 2 : 1 })
 };
 
-const J258 = (t) => t < 27 && [1, 4, 7].includes(t % 9);
-const CHANGSHA = {
-  id: 'changsha', scale: 1, title: '长沙麻将', short: '长沙', kinds: span(0, 27), flowers: [], sets: 4, chi: true, reserve: 0, pass: true, bird: true, open: true, opening: true, unit: '分',
-  line: '二五八做将，起手能胡，胡了扎鸟翻倍。', meta: '108 张，长沙', show: [1, 13, 25], pairs: JIANG,
-  shape(c, melds) {
-    if (!melds.length && sevenPairs(c)) return true;
-    const x = { c, melds };
-    const w = study(CHANGSHA, x);
-    return bigs(x, w).length > 0 || w.splits.some((d) => J258(d.pair));
+const HAERBIN = {
+  id: 'haerbin', scale: 1, title: '哈尔滨麻将', short: '哈尔滨', kinds: [...span(0, 27), 31], flowers: [], sets: 4, chi: true, reserve: 0, solo: true, ready: true, bao: true, unit: '分',
+  line: '开门才能听，听牌才能胡，听完看宝牌，夹胡翻倍。', meta: '112 张，哈尔滨', show: [31, 0, 21],
+  /** 开过门、两门以上、有幺九、有顺子、有刻子（一对红中做将也算），手里至少留四张。 */
+  legal(x) {
+    if (x.melds.length > 3 || x.melds.every((m) => m.type === 'an')) return [];
+    const w = study(HAERBIN, x);
+    if (w.all.some((n) => n > 4) || !w.has.some(isEnd) || new Set(w.has.filter((t) => t < 27).map(suitOf)).size < 2) return [];
+    return w.splits.filter((d) => { const s = setsOf(x, d); return s.some((q) => q.t === 'c') && (s.some((q) => q.t === 'p') || d.pair === 31); });
   },
+  shape: (c, melds) => HAERBIN.legal({ c, melds }).length > 0,
+  /** touch：听牌后摸到宝牌，win 是宝牌当成的那张；bao 是宝牌本来的牌。 */
   score(x) {
-    const w = study(CHANGSHA, x);
-    const big = bigs(x, w);
-    if (!big.length && !w.splits.some((d) => J258(d.pair))) return null;
-    if (x.first === 'tian') big.push('天胡');
-    if (x.first === 'di') big.push('地胡');
-    if (x.gang) big.push(x.self ? '杠上开花' : '杠上炮');
-    if (x.rob) big.push('抢杠胡');
-    if (x.last) big.push(x.self ? '海底捞月' : '海底炮');
-    return big.length ? { list: big.map((k) => [k, 6]), big: big.length, pts: big.length * 6, total: `大胡 ${big.length} 个` } : { list: [['小胡', 1]], big: 0, pts: 1, total: '小胡' };
+    if (!x.lock) return null;
+    const ways = HAERBIN.legal(x);
+    if (!ways.length) return null;
+    const base = x.self || x.rob ? 2 : 1;
+    const list = [[x.self ? '自摸' : x.rob ? '抢杠胡' : '平胡', base + ' 分']];
+    // 夹胡：只听中间一张
+    const jia = x.waits?.length === 1 && ways.some((d) => d.sets.some((s) => s.t === 'c' && s.k + 1 === x.win));
+    let mult = 1;
+    if (jia) { mult *= 2; list.push(['夹胡', '×2']); }
+    if (x.touch) { mult *= 2; list.push(['摸宝', '×2']); }
+    if (x.touch && jia && x.win === x.bao) { mult *= 2; list.push(['宝中宝', '×2']); }
+    return { list, base, mult, pts: base * mult, total: base * mult + ' 分', plain: true };
   },
-  /** 起手胡：发完牌就亮，牌接着打。 */
-  opens(c) {
-    const out = [];
-    if (c.some((n) => n === 4)) out.push('四喜');
-    if (!c.some((n, t) => n && J258(t))) out.push('板板胡');
-    if ([0, 1, 2].some((s) => !c.slice(s * 9, s * 9 + 9).some(Boolean))) out.push('缺一色');
-    if (c.filter((n) => n >= 3).length >= 2) out.push('六六顺');
-    return out;
-  },
-  openPay({ winner, dealer }, n) { return byLosers({ winner, from: null, alive: [0, 1, 2, 3] }, (s) => n * (winner === dealer || s === dealer ? 2 : 1)); },
-  pay(o) {
-    const at = o.extra.length ? ((o.extra[0] % 9) % 4 + o.dealer) % 4 : -1;
-    const n = o.res.big || 1;
-    const shot = o.from !== null && (at === o.winner || at === o.from);
-    if (at >= 0) o.res.list.push(['扎鸟', at === o.winner || shot || (o.from === null) ? '×2' : '没中']);
-    return byLosers(o, (s) => (o.res.pts + (o.winner === o.dealer || s === o.dealer ? n : 0)) * (shot || at === o.winner || (o.from === null && at === s) ? 2 : 1));
+  /** 输的三家各付各的：没听牌就点炮、一直没开门，底分都按 4。抢杠由补杠的人包三家。 */
+  pay({ winner, from, res, open, lock, rob }) {
+    const d = zero();
+    const shut = [];
+    for (let s = 0; s < 4; s++) {
+      if (s === winner) continue;
+      const shot = !rob && s === from && !lock[s];
+      if (!open[s]) shut.push(s);
+      give(d, rob ? from : s, winner, (shot || !open[s] ? 4 : res.base) * res.mult);
+    }
+    if (from !== null && !rob && !lock[from]) res.list.push(['没听牌点炮', '底分 4']);
+    if (shut.length) res.list.push([`没开门 ${shut.length} 家`, '底分 4']);
+    return d;
   },
   gang: () => ({})
 };
-function bigs(x, w) {
-  const big = [];
-  if (w.has.every(J258)) big.push('将将胡');
-  if (w.pairs) { big.push('七小对'); const n = x.c.filter((a) => a === 4).length; for (let i = 0; i < n; i++) big.push('豪华'); }
-  if (w.splits.some((d) => allPungs(x, d))) big.push('碰碰胡');
-  if (w.alone && w.splits.length) big.push('全求人');
-  if (big.length || w.splits.length) if (w.one) big.push('清一色');
-  return big;
-}
 
 const GUOBIAO = {
   id: 'guobiao', scale: 0.1, dark: true, title: '国标麻将', short: '国标', kinds: span(0, 34), flowers: span(34, 42), many: 1, sets: 4, chi: true, reserve: 0, solo: true, rotate: true, unit: '分',
@@ -321,7 +314,7 @@ function petals(x, eight) {
   return out;
 }
 
-export const MJ = { sichuan: SICHUAN, guangdong: GUANGDONG, shanghai: SHANGHAI, changsha: CHANGSHA, guobiao: GUOBIAO, taiwan: TAIWAN };
+export const MJ = { sichuan: SICHUAN, guangdong: GUANGDONG, shanghai: SHANGHAI, haerbin: HAERBIN, guobiao: GUOBIAO, taiwan: TAIWAN };
 export const MJ_IDS = Object.keys(MJ);
 
 /** 一副新牌，按种类排好。 */
@@ -339,7 +332,7 @@ export function waitsOf(V, c, melds, que = -1, loose = false) {
   const n = need(V, melds);
   const out = [];
   // 离得还远就不用一张张试
-  if (V !== GUOBIAO && V !== CHANGSHA && V !== GUANGDONG && away(c, n) > 1 && (melds.length || V.sets !== 4 || awayPairs(c) > 1)) return out;
+  if (V !== GUOBIAO && V !== GUANGDONG && away(c, n) > 1 && (melds.length || V.sets !== 4 || awayPairs(c) > 1)) return out;
   if (que >= 0 && (c.slice(que * 9, que * 9 + 9).some(Boolean))) return out;
   for (const t of V.kinds) {
     if (suitOf(t) === que) continue;
@@ -357,14 +350,31 @@ const only = (...s) => [0, 1, 2, 3].map((i) => s.includes(i));
 export function targets(V, que) {
   const T = [];
   const free = que >= 0 ? [0, 1, 2, 3].map((s) => s !== que) : null;
-  const std = (w, keep, pairs) => T.push({ w, far: (c, melds) => (keep && melds.some((m) => !keep[suitOf(m.k)]) ? 99 : away(c, V.sets - melds.length, keep, pairs)) });
+  const std = (w, keep) => T.push({ w, far: (c, melds) => (keep && melds.some((m) => !keep[suitOf(m.k)]) ? 99 : away(c, V.sets - melds.length, keep)) });
   const pung = (w, keep) => T.push({ w, far: (c, melds) => (melds.some((m) => m.type === 'chi' || (keep && !keep[suitOf(m.k)])) ? 99 : awayPungs(c, V.sets - melds.length, keep)) });
   const pair = (w, keep) => T.push({ w, far: (c, melds) => (melds.length ? 99 : awayPairs(c, keep)) });
   const suits = [0, 1, 2].filter((s) => s !== que);
   if (V === SICHUAN) { std(1, free); pung(2, free); pair(4, free); for (const s of suits) { std(4, only(s)); pung(8, only(s)); pair(16, only(s)); } }
   if (V === SHANGHAI) { std(2); pung(4); pair(4); for (const s of suits) { std(4, only(s, 3)); std(20, only(s)); pung(8, only(s, 3)); pung(40, only(s)); } }
   if (V === GUANGDONG) { std(1); pung(2); pair(2); for (const s of suits) { std(2, only(s, 3)); std(4, only(s)); pung(4, only(s, 3)); pung(6, only(s)); } T.push({ w: 10, far: (c, m) => (m.length ? 99 : awayThirteen(c)) }); }
-  if (V === CHANGSHA) { std(1, null, JIANG); pung(6); pair(6); for (const s of suits) { std(6, only(s)); pung(12, only(s)); } T.push({ w: 6, far: (c, m) => (m.some((q) => q.type === 'chi' || !J258(q.k)) ? 99 : (V.sets - m.length) * 3 + 2 - c.reduce((n, a, t) => n + (J258(t) ? a : 0), 0)) }); }
+  if (V === HAERBIN) T.push({ w: 1, far: (c, melds) => {
+    if (melds.length > 3) return 99;
+    const d = away(c, V.sets - melds.length);
+    const run = (k) => c[k] && ((k % 9 < 8 && c[k + 1]) || (k % 9 < 7 && c[k + 2]));
+    const door = new Set(melds.map((m) => suitOf(m.k)));
+    let end = c[31] > 0 || melds.some((m) => m.k === 31 || isEnd(m.k) || (m.type === 'chi' && isEnd(m.k + 2)));
+    let pairs = 0, pung = melds.some((m) => m.type !== 'chi') || c[31] > 1, chow = melds.some((m) => m.type === 'chi');
+    for (let k = 0; k < 27; k++) if (c[k]) { door.add(suitOf(k)); end ||= isEnd(k); if (c[k] > 1) pairs++; pung ||= c[k] > 2; chow ||= !!run(k); }
+    door.delete(3);
+    // 还没凑齐的条件，每样都当成还差一点
+    const lack = (melds.some((m) => m.type !== 'an') ? 0 : 0.8) + (door.size < 2 ? 1 : 0) + (end ? 0 : 1) + (pung || pairs > 1 ? 0 : 0.7) + (chow ? 0 : 1);
+    if (!lack && d < 2) {
+      const n = c.reduce((a, b) => a + b, 0) % 3;
+      if (n === 2 && d === 0 && !V.shape(c, melds)) return 1.9;
+      if (n === 1 && d === 1 && !waitsOf(V, c, melds).length) return 1.9;
+    }
+    return d + lack;
+  } });
   if (V === TAIWAN) { std(4); pung(8); for (const s of suits) { std(8, only(s, 3)); std(12, only(s)); } }
   if (V === GUOBIAO) {
     std(0.02);

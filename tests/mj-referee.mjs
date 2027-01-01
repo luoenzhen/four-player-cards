@@ -97,10 +97,14 @@ const cases = [
   ['shanghai', '333m555p99p', { flowers: [35], melds: [P('1m'), P('7p')] }, 4], ['shanghai', '55p', { flowers: [35], melds: [P('1m'), P('7p'), C('2m'), M('3s')] }, 6],
   ['shanghai', '456m789m234m55m', { flowers: [34], melds: [C('1m')] }, 20], ['shanghai', '333m555m99m', { flowers: [34], melds: [P('1m'), P('7m')] }, 40], ['shanghai', '456m789m111z22z', { flowers: [34], melds: [C('1m')], w: '4m' }, 6],
   ['shanghai', '333m555p777p99p', { flowers: [34, 35, 36], melds: [A('1z')] }, 20],
-  // 长沙：小胡 1，大胡每个 6
-  ['changsha', '123m456m789p234p55p', {}, 1], ['changsha', '123m456m789p234p66p', {}, null], ['changsha', '111m333m555p777p99p', {}, 6], ['changsha', '123m456m789m234m66m', {}, 6],
-  ['changsha', '1133557799m1133p', {}, 6], ['changsha', '1111335577m1133p', {}, 12], ['changsha', '22m', { melds: [P('1p'), P('3p'), C('6m'), P('9m')] }, 6], ['changsha', '22558m2558p25588s', {}, 6],
-  ['changsha', '123m456m789p234p55p', { last: true, self: true }, 6], ['changsha', '123m456m789p234p66p', { gang: true, self: true }, null], ['changsha', '111m333m555m777m99m', { rob: true }, 18],
+  // 哈尔滨：底分 × 翻倍；没听牌、没开门、一门、缺幺九、缺顺子、缺刻子都不能胡
+  ['haerbin', '456m789p222s55p', { melds: [C('1m')], w: '4m' }, 1], ['haerbin', '456m789p222s55p', { melds: [C('1m')], w: '4m', self: true }, 2], ['haerbin', '456m789p222s55p', { melds: [C('1m')], w: '5m' }, 2],
+  ['haerbin', '456m789p222s55p', { melds: [C('1m')], w: '5m', self: true }, 4], ['haerbin', '456m789p222s55p', { melds: [C('1m')], w: '5m', self: true, touch: true, bao: 20 }, 8], ['haerbin', '456m789p222s55p', { melds: [C('1m')], w: '5m', self: true, touch: true, bao: 4 }, 16],
+  ['haerbin', '456m789p222s55p', { melds: [C('1m')], w: '4m', self: true, touch: true, bao: 3 }, 4], ['haerbin', '456m789p222s55p', { melds: [C('1m')], w: '4m', rob: true }, 2],
+  ['haerbin', '456m789p222s55p', { melds: [C('1m')], lock: false }, null], ['haerbin', '123m456m789p222s55p', {}, null], ['haerbin', '456m789p55p', { melds: [A('2s'), A('1m')] }, null],
+  ['haerbin', '456m789m222m55m', { melds: [C('1m')] }, null], ['haerbin', '456m789m222m55z', { melds: [C('1m')] }, null], ['haerbin', '456m567p222s55p', { melds: [C('2m')] }, null], ['haerbin', '444m777p222s55p', { melds: [P('1m')] }, null],
+  ['haerbin', '456m789p234s55p', { melds: [C('1m')] }, null], ['haerbin', '456m789p234s55z', { melds: [C('1m')], w: '4m' }, 1], ['haerbin', '456m567p234s55z', { melds: [C('2m')], w: '4m' }, 1], ['haerbin', '55p', { melds: [C('1m'), P('2s'), C('7p'), C('4m')] }, null],
+  ['haerbin', '12s55p', { melds: [C('1m'), P('2s'), C('7p')], w: '5p' }, null], ['haerbin', '123s55p', { melds: [C('1m'), P('2s'), C('7p')], w: '3s' }, 1], ['haerbin', '1133557799m11p55z', {}, null],
   // 台湾：台数
   ['taiwan', '123m456m789p234p567s99s', { w: '1m' }, 3], ['taiwan', '123m456m789p234p567s99s', { w: '1m', self: true }, 3], ['taiwan', '123m456m789p234p99s', { w: '1m', melds: [C('5s')] }, 2],
   ['taiwan', '123m456m789p234p99s', { w: '1m', melds: [C('5s')], flowers: [35] }, 1], ['taiwan', '123m456m789p234p99s', { w: '1m', melds: [C('5s')], flowers: [34] }, 0],
@@ -122,14 +126,17 @@ const eq = (a, b) => assert.deepEqual(a.map((x) => x || 0), b);
 eq(pay('sichuan', { winner: 1, from: null, res: { pts: 4 }, alive: [0, 1, 3] }), [-4, 8, 0, -4]);
 eq(pay('guangdong', { winner: 1, from: null, res: { pts: 2 }, extra: T('1m2m6p2z') }), [-8, 24, -8, -8]); // 二、六、南中三匹
 eq(pay('guangdong', { winner: 1, from: 2, res: { pts: 4 }, extra: T('1m1m1p1z') }), [0, 12, -12, 0]);
-eq(pay('changsha', { winner: 1, from: null, res: { pts: 1, big: 0 }, extra: T('3m') }), [-2, 5, -2, -1]); // 扎中对家，只有他翻倍
-eq(pay('changsha', { winner: 0, from: 2, res: { pts: 12, big: 2 }, extra: T('1m') }), [28, 0, -28, 0]);
-eq(pay('changsha', { winner: 1, from: 2, res: { pts: 6, big: 1 }, extra: T('4m') }), [0, 6, -6, 0]);
+// 哈尔滨：各付各的，没听牌点炮和没开门底分按 4，抢杠一家包
+const yes = [true, true, true, true];
+const H = (o) => eq(pay('haerbin', { open: yes, lock: yes, ...o }), o.want);
+H({ winner: 1, from: 2, res: { base: 1, mult: 1 }, want: [-1, 3, -1, -1] });
+H({ winner: 1, from: 2, res: { base: 1, mult: 2 }, lock: [true, true, false, true], want: [-2, 12, -8, -2] });
+H({ winner: 1, from: null, res: { base: 2, mult: 4 }, open: [false, true, true, true], want: [-16, 32, -8, -8] });
+H({ winner: 1, from: 2, res: { base: 2, mult: 2 }, rob: true, open: [true, true, true, false], want: [0, 16, -16, 0] });
 eq(pay('guobiao', { winner: 1, from: 2, res: { pts: 10 } }), [-8, 34, -18, -8]);
 eq(pay('guobiao', { winner: 1, from: null, res: { pts: 10 } }), [-18, 54, -18, -18]);
 eq(pay('taiwan', { winner: 1, from: null, res: { pts: 2 }, lian: 2 }), [-10, 20, -5, -5]);
 eq(pay('taiwan', { winner: 0, from: 3, res: { pts: 2 }, lian: 1 }), [8, 0, 0, -8]);
-eq(MJ.changsha.openPay({ winner: 1, dealer: 0 }, 1), [-2, 4, -1, -1]);
 console.log('付钱：对得上');
 
 // 5. 电脑不偷看：每次要电脑拿主意时，把别人的手牌和牌墙换掉再问一次，主意不能变
@@ -140,10 +147,11 @@ class Spy extends MjTable {
   sight(s) {
     const S = this.S;
     const see = super.sight(s);
-    const real = { hands: S.hands, wall: S.wall };
-    const hidden = [0, 1, 2, 3].filter((o) => o !== s).flatMap((o) => S.hands[o]).concat(S.wall);
+    const real = { hands: S.hands, wall: S.wall, bao: S.bao };
+    const hidden = [0, 1, 2, 3].filter((o) => o !== s).flatMap((o) => S.hands[o]).concat(S.wall, S.bao && !S.lock[s] ? [S.bao] : []);
     for (let i = hidden.length - 1; i > 0; i--) { const j = R(i + 1); [hidden[i], hidden[j]] = [hidden[j], hidden[i]]; }
     S.hands = S.hands.map((h, o) => (o === s ? h : hidden.splice(0, h.length)));
+    if (S.bao && !S.lock[s]) S.bao = hidden.pop();
     S.wall = hidden;
     const again = super.sight(s);
     Object.assign(S, real);
@@ -161,6 +169,7 @@ console.log(`不偷看：${asked} 次`);
 
 // 6. 发给客人的画面里没有别人的牌
 let views = 0;
+let baos = 0;
 class Peek extends MjTable {
   async sleep() { if (!this.alive) throw new Error('stopped'); }
   show() {
@@ -169,6 +178,7 @@ class Peek extends MjTable {
       const v = this.view(me);
       views++;
       if (this.S.open) continue;
+      if (this.S.bao) { baos++; assert.equal(Array.isArray(v.bao), this.S.lock[me], '宝牌只给听了牌的人看'); assert.equal(v.info.some(([k, x]) => k === '宝牌' && x !== '听牌才能看'), this.S.lock[me]); }
       for (const r of [1, 2, 3]) assert.ok(v.hands[r].every((x) => typeof x === 'number'));
       assert.ok(!JSON.stringify(v).includes('"wall":['));
       if (this.V.dark) for (const r of [1, 2, 3]) for (const m of v.melds[r]) if (m.type === 'an') assert.ok(m.tiles.every((x) => typeof x === 'number'));
@@ -179,10 +189,11 @@ for (const id of Object.keys(MJ)) {
   const t = new Peek(id, freshMj(), { human: (s) => false, send() {}, opts: () => ({ speed: 2, quick: true }), saved() {} });
   for (let i = 0; i < 6; i++) await t.play(freshMj());
 }
-console.log(`画面不泄露：${views} 张`);
+assert.ok(baos > 50);
+console.log(`画面不泄露：${views} 张，其中有宝牌的 ${baos} 张`);
 
 // 7. 每一手和牌再用笨办法拆一遍
-const special = /七对|七小对|豪华|将将|十三幺|不靠|组合龙|八仙/;
+const special = /七对|豪华|摸宝|十三幺|不靠|组合龙|八仙/;
 for (const id of Object.keys(MJ)) {
   let k = 0;
   await play(id, id === 'guobiao' ? 25 : 120, (t) => {
@@ -193,6 +204,13 @@ for (const id of Object.keys(MJ)) {
       assert.ok(win(h), id + ' ' + h.join());
       if (id === 'guobiao') assert.ok(w.res.pts - t.S.flowers[w.s].length >= 8);
       if (id === 'guangdong') assert.ok(w.from === null || w.rob);
+      if (id === 'haerbin') {
+        const S = t.S;
+        const all = h.concat(S.melds[w.s].flatMap((m) => m.tiles.map((x) => x.t)));
+        assert.ok(S.lock[w.s] && S.melds[w.s].some((m) => m.type !== 'an') && S.melds[w.s].length < 4, '没听牌或没开门');
+        assert.ok(new Set(all.filter((x) => x < 27).map((x) => Math.floor(x / 9))).size > 1 && all.some((x) => x > 27 || x % 9 % 8 === 0), '缺门或没幺九');
+        if (w.from !== null && !w.rob) assert.ok(S.wall.length > 3, '最后四张还点炮');
+      }
       if (id === 'sichuan') assert.ok(!h.concat(t.S.melds[w.s].flatMap((m) => m.tiles.map((x) => x.t))).some((x) => Math.floor(x / 9) === t.S.que[w.s]));
       k++;
     }

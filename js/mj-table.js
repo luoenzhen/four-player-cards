@@ -22,7 +22,7 @@ export class MjTable extends Table {
     this.V = MJ[this.id];
     this.S = {
       phase: '', pose: null, deck: [], wall: [], hands: by(() => []), drawn: [null, null, null, null], melds: by(() => []), river: by(() => []), flowers: by(() => []),
-      out: [null, null, null, null], lock: [false, false, false, false], que: [-1, -1, -1, -1], passed: [-1, -1, -1, -1], open: false, extra: null, last: null,
+      out: [null, null, null, null], lock: [false, false, false, false], que: [-1, -1, -1, -1], passed: [-1, -1, -1, -1], open: false, extra: null, bao: null, last: null,
       dice: null, dealer: -1, says: ['', '', '', ''], now: -1, note: '', round: 0, fx: this.S?.fx || null, result: null, delta: [0, 0, 0, 0]
     };
     this.lines = [];
@@ -46,6 +46,7 @@ export class MjTable extends Table {
       flowers: SEATS.map((r) => S.flowers[at(r)].map(see)),
       out: SEATS.map((r) => S.out[at(r)]), lock: SEATS.map((r) => S.lock[at(r)]), que: SEATS.map((r) => S.que[at(r)]),
       open: S.open, extra: S.extra && { name: S.extra.name, tiles: S.extra.tiles.map(see) }, last: S.last ? hid(S.last) : null,
+      bao: S.bao && (S.lock[me] || S.open ? see(S.bao) : hid(S.bao)),
       wall: { left: S.wall.length, all: this.all || 0, from: rel(S.breakSeat ?? -1), skip: S.skip || 0, tail: S.tail || 0, keep: V.reserve },
       dice: S.dice, dealer: rel(S.dealer), round: V.rotate ? S.round : -1, lian: S.lian || 0,
       points: SEATS.map((r) => score[at(r)] + S.delta[at(r)]),
@@ -70,13 +71,14 @@ export class MjTable extends Table {
     }
     return this.heard[me].list;
   }
-  info() {
+  info(me) {
     const { V, S } = this;
     const m = this.live;
     if (!m) return [];
     const out = [];
     if (V.rotate) out.push(['圈风', '东南西北'[m.round] + '风圈']);
     out.push(['庄家', S.dealer < 0 ? '掷骰定' : '@' + S.dealer + (m.lian ? ` 连${m.lian}` : '')]);
+    if (S.bao) out.push(['宝牌', S.lock[me] || S.open ? tileName(S.bao.t) : '听牌才能看']);
     return out;
   }
 
@@ -92,7 +94,6 @@ export class MjTable extends Table {
     const deck = await this.build(m);
     S.lian = m.lian;
     await this.deal4(m.dealer);
-    if (V.opening) await this.openHands(m.dealer);
     if (V.swap) await this.swapThree();
     if (V.que) await this.missing();
     const end = await this.hand(m.dealer);
@@ -190,20 +191,6 @@ export class MjTable extends Table {
   }
 
   // ---------- 开打之前 ----------
-  async openHands(dealer) {
-    const { S, V } = this;
-    for (let j = 0; j < 4; j++) {
-      const s = (dealer + j) % 4;
-      const names = V.opens(counts(S.hands[s].map((x) => x.t)));
-      if (!names.length) continue;
-      S.says[s] = names.join('、');
-      this.pays(V.openPay({ winner: s, dealer }, names.length), '起手胡：' + names.join('、'), s);
-      this.fx('call');
-      this.show();
-      await this.sleep(1500);
-      S.says[s] = '';
-    }
-  }
   async swapThree() {
     const { S, V } = this;
     const n = S.dice[0] + S.dice[1];
@@ -255,7 +242,7 @@ export class MjTable extends Table {
       flowers: S.flowers[s].map((f) => f.t), lock: S.lock[s], que: S.que[s], waits: null, fourth: false, ...more
     };
     if (!this.calls && !S.river[s].length && !x.gang) x.first = self ? (s === S.dealer ? 'tian' : 'di') : V === MJ.taiwan && s !== S.dealer ? 'ren' : null;
-    if (V === MJ.guobiao || V === MJ.taiwan) {
+    if (V === MJ.guobiao || V === MJ.taiwan || V.bao) {
       c[win]--;
       x.waits = waitsOf(V, c, m, -1, V === MJ.guobiao);
       c[win]++;
@@ -290,6 +277,7 @@ export class MjTable extends Table {
     const unseen = new Array(34).fill(0);
     for (const t of V.kinds) unseen[t] = 4 - c[t] - this.shown(t);
     for (const m of S.melds[s]) if (m.type === 'an' && V.dark) unseen[m.k] = 0;
+    if (S.bao && S.lock[s]) unseen[S.bao.t]--;
     const melds = S.melds[s];
     return {
       V, c, melds, que: S.que[s], unseen: unseen.map((n) => Math.max(0, n)), left: S.wall.length,
@@ -305,9 +293,11 @@ export class MjTable extends Table {
     const { S, V } = this;
     let s = dealer;
     let how = 'deal';
+    let must = false; // 吃听、碰听以后这一张必须打成听牌
     for (;;) {
       S.now = s;
       if (how === 'draw' || how === 'gang') {
+        if (S.bao) await this.freshBao();
         S.drawn[s] = null;
         const x = await this.draw(s, how === 'gang');
         if (!x) return this.flat();
@@ -315,7 +305,8 @@ export class MjTable extends Table {
         if (x === 'bloom' && V === MJ.taiwan) how = 'gang';
       }
       if (how !== 'claim') S.passed[s] = -1;
-      const act = await this.turn(s, how);
+      const act = await this.turn(s, how, must);
+      must = false;
       if (act.a === 'hu') {
         const more = await this.winBySelf(s, act.res);
         if (more) return this.over();
@@ -325,7 +316,7 @@ export class MjTable extends Table {
       }
       if (act.a === 'gang') {
         const next = await this.selfGang(s, act);
-        if (next === null || next.how === null) return this.over(); // 抢杠或杠上开花，这一局完了
+        if (next === null) return this.over(); // 抢杠，这一局完了
         ({ s, how } = next);
         continue;
       }
@@ -337,10 +328,16 @@ export class MjTable extends Table {
       S.river[s].push(x);
       S.last = x;
       S.passed[s] = -1;
-      if (act.ready) { S.lock[s] = true; S.says[s] = '敲'; }
+      if (act.ready) {
+        S.lock[s] = true;
+        S.says[s] = V.bao ? '听牌' : '敲';
+        // 头一家听牌，牌墙最后一张就是宝牌，听了的人才能看
+        if (V.bao && !S.bao && S.wall.length) [S.bao] = this.fromTail(1);
+      }
       this.fx('tile');
       this.show();
       const got = await this.claims(s, x, how === 'gang');
+      if (act.ready) S.says[s] = '';
       if (!got) { s = this.after(s); how = 'draw'; continue; }
       if (got.a === 'hu') {
         if (await this.winByShot(got.list, s, x, {})) return this.over();
@@ -348,8 +345,7 @@ export class MjTable extends Table {
         how = 'draw';
         continue;
       }
-      ({ s, how } = await this.take(got, s, x));
-      if (how === null) return this.over();
+      ({ s, how, must = false } = await this.take(got, s, x));
     }
   }
   /** 摸一张；摸到花就补。返回 null 表示没牌了。 */
@@ -361,7 +357,6 @@ export class MjTable extends Table {
       const [x] = tail ? this.fromTail(1) : S.wall.splice(0, 1);
       S.hands[s].push(x);
       S.drawn[s] = x;
-      this.lastDraw = s;
       this.fx('draw');
       this.show();
       if (!isFlower(V, x.t)) return bloom ? 'bloom' : x;
@@ -378,8 +373,39 @@ export class MjTable extends Table {
       bloom = true;
     }
   }
+  /** 桌上已经见了三张宝牌，剩下的就是它自己：放进庄家的牌河，换牌墙最后一张。 */
+  async freshBao() {
+    const { S } = this;
+    while (S.wall.length && this.shown(S.bao.t) >= 3) {
+      S.river[S.dealer].push(S.bao);
+      [S.bao] = this.fromTail(1);
+      S.note = '宝牌见了三张，换宝';
+      this.fx('stack');
+      this.show();
+      await this.sleep(1100);
+      S.note = '';
+    }
+  }
+  /** 听牌以后摸到宝牌：听的哪张最值钱就当哪张。 */
+  touch(s) {
+    const { S, V } = this;
+    const x = S.drawn[s];
+    if (!S.bao || !S.lock[s] || !x || x.t !== S.bao.t) return null;
+    const rest = S.hands[s].filter((q) => q !== x).map((q) => q.t);
+    const c = counts(rest);
+    const waits = waitsOf(V, c, S.melds[s]);
+    let best = null;
+    for (const t of waits) {
+      if (!this.fair(s, rest.concat(t), true)) continue;
+      c[t]++;
+      const r = V.score({ c, melds: S.melds[s], win: t, self: true, rob: false, lock: true, waits, touch: true, bao: x.t });
+      c[t]--;
+      if (r && (!best || r.pts > best.pts)) best = r;
+    }
+    return best;
+  }
   /** 轮到 s：胡、杠、敲、打一张。 */
-  async turn(s, how) {
+  async turn(s, how, forced = false) {
     const { S, V } = this;
     const own = S.hands[s];
     const x = S.drawn[s];
@@ -390,21 +416,30 @@ export class MjTable extends Table {
     if (how !== 'claim' && x) {
       if (V.shape(c, melds)) res = V.score(this.ctx(s, null, { gang: how === 'gang' }));
       if (!this.fair(s, own.map((q) => q.t), !!V.shape(c, melds))) res = null;
+      res = this.touch(s) || res;
       if (res) opts.hu = res.total;
-      if (S.wall.length > V.reserve && !S.lock[s]) {
-        for (const t of V.kinds) if (c[t] === 4 && suitOf(t) !== S.que[s]) opts.gangs.push({ type: 'an', t });
+      if (S.wall.length > V.reserve && (V.bao || !S.lock[s])) {
+        if (!V.bao || melds.length < 3) for (const t of V.kinds) if (c[t] === 4 && suitOf(t) !== S.que[s]) opts.gangs.push({ type: 'an', t });
         for (const m of melds) if (m.type === 'peng' && c[m.k]) opts.gangs.push({ type: 'jia', t: m.k });
-        if (V.open) for (const g of opts.gangs.slice()) if (this.stillWaits(s, g)) opts.gangs.push({ ...g, open: true });
+        // 听牌以后只有刚摸的这张能杠，杠完还得听着
+        if (S.lock[s]) opts.gangs = opts.gangs.filter((g) => g.t === x.t && this.stillWaits(s, g));
       }
     }
     if (S.lock[s]) {
-      if (res && (await this.ask(s, { type: 'mj', mode: 'turn', hu: opts.hu, gangs: [], ready: [], ok: [this.k.get(x.id)], note: '' }, () => 'hu', (v) => (v?.[0] === 'hu' ? 'hu' : v?.[0] === 'drop' ? 'drop' : undefined), 700)) === 'hu') return { a: 'hu', res };
+      if (res || opts.gangs.length) {
+        const act = await this.ask(s, { type: 'mj', mode: 'turn', ...opts, ok: [this.k.get(x.id)], note: '' }, () => (res ? { a: 'hu', res } : { a: 'gang', ...opts.gangs[0] }), (v) => {
+          if (v?.[0] === 'hu') return res ? { a: 'hu', res } : undefined;
+          if (v?.[0] === 'gang') { const g = opts.gangs.find((q) => q.t === v[1]); return g && { a: 'gang', ...g }; }
+          return v?.[0] === 'drop' ? { a: 'drop' } : undefined;
+        }, 700);
+        if (act.a !== 'drop') return act;
+      }
       this.show();
       await this.sleep(650);
       return { a: 'drop', tile: x };
     }
     const must = S.que[s] >= 0 ? own.filter((q) => suitOf(q.t) === S.que[s]) : [];
-    const free = must.length ? must : own;
+    let free = must.length ? must : own;
     // 每张打出去以后听什么
     const tips = new Map();
     for (const t of new Set(free.map((q) => q.t))) {
@@ -413,16 +448,20 @@ export class MjTable extends Table {
       if (w.length) tips.set(t, w);
       c[t]++;
     }
+    if (forced) free = free.filter((q) => tips.has(q.t));
     if (V.ready) for (const q of free) if (tips.has(q.t)) opts.ready.push(this.k.get(q.id));
     const bot = () => {
       if (res) return { a: 'hu', res };
       const see = this.sight(s);
-      for (const g of opts.gangs) if (!g.open && wantGang(see, g.type, g.t)) return { a: 'gang', ...g, open: opts.gangs.some((o) => o.open && o.t === g.t) };
-      const t = pickDrop(see, [...new Set(free.map((q) => q.t))]);
+      for (const g of opts.gangs) if (wantGang(see, g.type, g.t)) return { a: 'gang', ...g };
+      // 哈尔滨能听就听，挑剩得最多的听
+      const live = (t) => tips.get(t).reduce((n, w) => n + see.unseen[w], 0);
+      const hot = V.bao ? [...tips.keys()].filter((t) => forced || live(t)).sort((p, q) => live(q) - live(p)) : [];
+      const t = hot.length ? hot[0] : pickDrop(see, [...new Set(free.map((q) => q.t))]);
       const tile = x && x.t === t ? x : own.find((q) => q.t === t);
-      return { a: 'drop', tile, ready: V.ready && tips.has(t) && this.worthReady(s, tips.get(t)) };
+      return { a: 'drop', tile, ready: V.ready && tips.has(t) && (forced || this.worthReady(s, tips.get(t))) };
     };
-    const req = { type: 'mj', mode: 'turn', ...opts, ok: free.map((q) => this.k.get(q.id)), note: must.length && how !== 'claim' ? '先打完' + SUIT[S.que[s]] : '' };
+    const req = { type: 'mj', mode: 'turn', ...opts, ok: free.map((q) => this.k.get(q.id)), must: forced, note: forced ? '听牌，选一张打出去' : must.length && how !== 'claim' ? '先打完' + SUIT[S.que[s]] : '' };
     if (this.port.human(s)) {
       req.tips = [...tips].map(([t, w]) => [t, this.explain(s, t, w)]);
       const h = bot();
@@ -431,11 +470,11 @@ export class MjTable extends Table {
     return this.ask(s, req, bot, (v) => {
       if (!Array.isArray(v)) return undefined;
       if (v[0] === 'hu') return res ? { a: 'hu', res } : undefined;
-      if (v[0] === 'gang') { const g = opts.gangs.find((q) => q.t === v[1] && !!q.open === !!v[2]); return g && { a: 'gang', ...g }; }
+      if (v[0] === 'gang') { const g = opts.gangs.find((q) => q.t === v[1]); return g && { a: 'gang', ...g }; }
       if (v[0] !== 'drop') return undefined;
       const tile = free.find((q) => this.k.get(q.id) === v[1]);
       if (!tile) return undefined;
-      return { a: 'drop', tile, ready: !!(v[2] && V.ready && tips.has(tile.t)) };
+      return { a: 'drop', tile, ready: !!((v[2] || forced) && V.ready && tips.has(tile.t)) };
     }, 480 + below(420));
   }
   worthReady(s, w) {
@@ -460,15 +499,27 @@ export class MjTable extends Table {
     const { S, V } = this;
     const c = counts(S.hands[s].map((x) => x.t));
     const melds = g.type === 'jia' ? S.melds[s].map((m) => (m.k === g.t && m.type === 'peng' ? { ...m, type: 'jia' } : m)) : S.melds[s].concat([{ type: g.type, k: g.t }]);
-    c[g.t] -= g.type === 'jia' ? 1 : g.type === 'an' ? 4 : 3;
+    c[g.t] -= g.type === 'jia' ? 1 : 4;
     // 手里多的那张（刚摸的）要能打掉：暗杠、补杠之后正好是差一张
     return waitsOf(V, c, melds).length > 0;
   }
 
+  /** 吃或碰了这张以后，有没有一张打出去就能听。 */
+  readyAfter(s, t, a, k) {
+    const { S, V } = this;
+    const c = counts(S.hands[s].map((x) => x.t));
+    c[t]++;
+    for (const q of meldTiles({ type: a, k })) c[q]--;
+    const melds = S.melds[s].concat([{ type: a, k }]);
+    return V.kinds.some((q) => { if (!c[q]) return false; c[q]--; const ok = waitsOf(V, c, melds).length > 0; c[q]++; return ok; });
+  }
+
   // ---------- 别人打出来的牌 ----------
   /** 问其他三家要不要。返回 null、{ a: 'hu', list } 或 { a, s, k }。 */
-  async claims(from, x, gangShot, rob = false, huOnly = false) {
+  async claims(from, x, gangShot, rob = false) {
     const { S, V } = this;
+    // 哈尔滨最后四张只能自摸
+    if (V.bao && !rob && S.wall.length < 4) { await this.sleep(520); return null; }
     const t = x.t;
     const order = [1, 2, 3].map((r) => (from + r) % 4).filter((s) => !S.out[s]);
     const live = S.wall.length > V.reserve;
@@ -484,10 +535,16 @@ export class MjTable extends Table {
         else if (res) o.held = true;
       }
       c[t]--;
-      if (!rob && !huOnly && live && !S.lock[s] && suitOf(t) !== S.que[s]) {
-        if (c[t] === 3) { o.acts.push({ a: 'gang', k: t }); if (V.open && this.stillWaits(s, { type: 'ming', t })) o.acts.push({ a: 'gang', k: t, open: true }); }
-        if (c[t] >= 2) o.acts.push({ a: 'peng', k: t });
-        if (V.chi && s === (from + 1) % 4 && t < 27) for (let k = t - 2; k <= t; k++) if (k >= 0 && suitOf(k) === suitOf(t) && k % 9 < 7 && [k, k + 1, k + 2].every((q) => q === t || c[q])) o.acts.push({ a: 'chi', k });
+      if (!rob && live && !S.lock[s] && suitOf(t) !== S.que[s] && !(V.bao && melds.length > 2)) {
+        const next = s === (from + 1) % 4;
+        // 吃了碰了就能听的，谁打的都能要，还比普通的碰优先
+        const add = (a, k, plain) => {
+          if (V.bao && this.readyAfter(s, t, a, k)) o.acts.push({ a, k, ready: true });
+          if (plain) o.acts.push({ a, k });
+        };
+        if (c[t] === 3) o.acts.push({ a: 'gang', k: t });
+        if (c[t] >= 2) add('peng', t, true);
+        if (V.chi && (next || V.bao) && t < 27) for (let k = t - 2; k <= t; k++) if (k >= 0 && suitOf(k) === suitOf(t) && k % 9 < 7 && [k, k + 1, k + 2].every((q) => q === t || c[q])) add('chi', k, next);
       }
       // 吃碰杠亮出来的必须真的是一副
       o.acts = o.acts.filter((q) => {
@@ -499,14 +556,14 @@ export class MjTable extends Table {
       });
       if (o.hu || o.acts.length) jobs.push(o);
     }
-    const rank = (a) => ({ hu: 3, gang: 2, peng: 2, chi: 1 })[a] || 0;
+    const rank = (v) => (v.ready ? 2.5 : { hu: 3, gang: 2, peng: 2, chi: 1 }[v.a] || 0);
     const said = new Map();
     let done;
     const finished = new Promise((ok) => (done = ok));
     // 说得最响的已经定了，就不用等别家
     const check = () => {
-      const top = Math.max(0, ...[...said.values()].map((v) => rank(v.a)));
-      const wait = jobs.filter((o) => !said.has(o.s) && (o.hu ? 3 : Math.max(0, ...o.acts.map((q) => rank(q.a)))) >= Math.max(1, top));
+      const top = Math.max(0, ...[...said.values()].map(rank));
+      const wait = jobs.filter((o) => !said.has(o.s) && (o.hu ? 3 : Math.max(0, ...o.acts.map(rank))) >= Math.max(1, top));
       const first = V.solo && jobs.find((o) => said.get(o.s)?.a === 'hu');
       if (!wait.length || (first && !wait.some((o) => jobs.indexOf(o) < jobs.indexOf(first)))) done();
     };
@@ -516,9 +573,7 @@ export class MjTable extends Table {
       const { s } = o;
       const bot = () => {
         if (o.hu) return { a: 'hu' };
-        const list = o.acts.filter((q) => !q.open);
-        const pick = pickCall(this.sight(s), t, list);
-        return pick ? { ...pick, open: pick.a === 'gang' && o.acts.some((q) => q.open) } : { a: 'pass' };
+        return o.acts.find((q) => q.ready) || pickCall(this.sight(s), t, o.acts) || { a: 'pass' };
       };
       let v;
       if (!this.port.human(s)) v = bot();
@@ -528,7 +583,7 @@ export class MjTable extends Table {
           if (!Array.isArray(q)) return undefined;
           if (q[0] === 'pass') return { a: 'pass' };
           if (q[0] === 'hu') return o.hu ? { a: 'hu' } : undefined;
-          return o.acts.find((p) => p.a === q[0] && p.k === q[1] && !!p.open === !!q[2]);
+          return o.acts.find((p) => p.a === q[0] && p.k === q[1] && !!p.ready === !!q[2]);
         }, 300);
       }
       if (V.pass && o.hu && v.a !== 'hu' && !v.off) S.passed[s] = o.hu.pts;
@@ -542,7 +597,7 @@ export class MjTable extends Table {
     await Promise.all([base, all]);
     const hu = jobs.filter((o) => said.get(o.s)?.a === 'hu');
     if (hu.length) return { a: 'hu', list: V.solo ? hu.slice(0, 1) : hu };
-    const best = jobs.map((o) => ({ s: o.s, ...said.get(o.s) })).filter((v) => rank(v.a)).sort((p, q) => rank(q.a) - rank(p.a))[0];
+    const best = jobs.map((o) => ({ s: o.s, ...said.get(o.s) })).filter(rank).sort((p, q) => rank(q) - rank(p))[0];
     return best || null;
   }
   /** 吃、碰、明杠。 */
@@ -562,13 +617,12 @@ export class MjTable extends Table {
     S.now = s;
     S.passed[s] = -1;
     S.says = ['', '', '', ''];
-    S.says[s] = { chi: '吃', peng: '碰', gang: v.open ? '开杠' : '杠' }[a];
+    S.says[s] = { chi: '吃', peng: '碰', gang: '杠' }[a] + (v.ready ? '听' : '');
     this.fx('call');
     this.show();
     await this.sleep(620);
-    if (a !== 'gang') { S.says[s] = ''; return { s, how: 'claim' }; }
+    if (a !== 'gang') { S.says[s] = ''; return { s, how: 'claim', must: !!v.ready }; }
     this.gangPay(s, 'ming', from, k);
-    if (v.open) return this.openGang(s);
     S.says[s] = '';
     return { s, how: 'gang' };
   }
@@ -590,7 +644,7 @@ export class MjTable extends Table {
     let old = null;
     if (g.type === 'an') S.melds[s].push({ type: 'an', k: g.t, tiles });
     else { old = S.melds[s].find((m) => m.type === 'peng' && m.k === g.t); old.type = 'jia'; old.tiles = old.tiles.concat(tiles); }
-    S.says[s] = g.open ? '开杠' : '杠';
+    S.says[s] = '杠';
     this.fx('call');
     this.show();
     await this.sleep(420);
@@ -608,55 +662,9 @@ export class MjTable extends Table {
     } else await this.sleep(250);
     this.calls++;
     this.gangPay(s, g.type, null, g.t);
-    if (g.open) return this.openGang(s);
     S.says[s] = '';
     return { s, how: 'gang' };
   }
-  /** 长沙的开杠：翻两张，自己能胡就是杠上开花，别人能胡是杠上炮，都不能就打出去，手里的牌从此不能换。 */
-  async openGang(s) {
-    const { S, V } = this;
-    S.lock[s] = true;
-    const two = this.fromTail(Math.min(2, S.wall.length));
-    S.extra = { name: '开杠', tiles: two };
-    this.fx('stack');
-    this.show();
-    await this.sleep(1000);
-    S.says[s] = '';
-    const mine = [];
-    for (const x of two) {
-      S.hands[s].push(x);
-      S.drawn[s] = x;
-      const res = V.shape(counts(S.hands[s].map((q) => q.t)), S.melds[s]) && V.score(this.ctx(s, null, { gang: true }));
-      if (res) mine.push(res);
-      S.hands[s].pop();
-      S.drawn[s] = null;
-    }
-    if (mine.length) {
-      const x = two.find((q) => { const c = counts(S.hands[s].map((p) => p.t)); c[q.t]++; return V.shape(c, S.melds[s]); });
-      S.hands[s].push(x);
-      S.drawn[s] = x;
-      S.extra = null;
-      const res = mine.length === 1 ? mine[0] : { list: mine.flatMap((r) => r.list), big: mine.reduce((n, r) => n + r.big, 0), pts: mine.reduce((n, r) => n + r.pts, 0), total: '两张都胡' };
-      await this.winBySelf(s, res);
-      return { s, how: null };
-    }
-    for (const x of two) {
-      S.last = x;
-      const got = await this.claims(s, x, true, false, true);
-      if (got) {
-        S.extra = null;
-        S.river[s].push(...two);
-        await this.winByShot(got.list, s, x, {});
-        return { s, how: null };
-      }
-    }
-    S.extra = null;
-    S.river[s].push(...two);
-    this.show();
-    await this.sleep(300);
-    return { s: this.after(s), how: 'draw' };
-  }
-
   // ---------- 和牌 ----------
   /** 返回 true 表示这一局结束。 */
   async winBySelf(s, res) {
@@ -670,7 +678,7 @@ export class MjTable extends Table {
     await this.sleep(1100);
     const extra = await this.reveal(x);
     const alive = this.living();
-    const d = V.pay({ winner: s, from: null, res, alive, dealer: S.dealer, lian: S.lian, extra });
+    const d = V.pay({ winner: s, from: null, res, alive, dealer: S.dealer, lian: S.lian, extra, ...this.doors() });
     this.wins.push({ s, from: null, res, t: x ? x.t : -1 });
     this.pays(d, '自摸 ' + res.total, s);
     return this.mark(s);
@@ -685,21 +693,23 @@ export class MjTable extends Table {
     const extra = await this.reveal(x);
     let over = false;
     for (const { s, hu } of list) {
-      const d = V.pay({ winner: s, from, res: hu, alive: this.living(), dealer: S.dealer, lian: S.lian, extra });
+      const d = V.pay({ winner: s, from, res: hu, alive: this.living(), dealer: S.dealer, lian: S.lian, extra, rob, ...this.doors() });
       this.wins.push({ s, from, res: hu, t: x.t, rob });
       this.pays(d, (rob ? '抢杠 ' : '胡 ') + hu.total, s);
       over = this.mark(s);
     }
     return over;
   }
-  /** 摸马、扎鸟。 */
+  /** 谁开过门、谁听了牌：哈尔滨付钱要看。 */
+  doors() { return { open: this.S.melds.map((l) => l.some((m) => m.type !== 'an')), lock: this.S.lock.slice() }; }
+  /** 摸马。 */
   async reveal(x) {
     const { S, V } = this;
-    if (!V.horses && !V.bird) return [];
-    let tiles = V.horses ? S.wall.splice(-V.horses) : S.wall.splice(0, 1);
+    if (!V.horses) return [];
+    let tiles = S.wall.splice(-V.horses);
     if (!tiles.length && x) tiles = [x];
     if (tiles[0] !== x) {
-      S.extra = { name: V.horses ? '摸马' : '扎鸟', tiles };
+      S.extra = { name: '摸马', tiles };
       this.fx('stack');
       this.show();
       await this.sleep(1700);
@@ -776,7 +786,7 @@ export class MjTable extends Table {
       const shot = wins[0].from;
       const same = wins.filter((w) => w.from === shot && w.t === wins[0].t);
       next = same.length > 1 && shot !== null && !V.ready ? shot : wins[0].s;
-    } else if (V === MJ.changsha) next = this.lastDraw;
+    }
     const final = V === MJ.guobiao && m.round === 4;
     if (V.stay) m.round %= 4;
     m.dealer = next;

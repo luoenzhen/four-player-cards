@@ -75,9 +75,9 @@ const done = (text) => console.log(`第 ${++round} 轮  ${text}`);
       const pool = below(3) ? deck.filter((c) => (c.r >= from && c.r <= from + 4) || (c.s === 'j' && below(2)) || c.r === 14) : deck;
       const cards = shuffle(pool).slice(0, 1 + below(game === 'daguai' ? 5 : game === 'guandan' ? 8 : 12));
       const p = climb.resolve(R, cards, null);
-      const ref = judge.rule(game, level, cards, null);
+      const ref = judge.rule(game, level, cards, null, p);
       assert.ok(judge.sameKind(p, ref), `${game} 打${level} ${show(cards)}：${p?.type} / ${ref}`);
-      if (prev && prev.level === level) { const a = climb.resolve(R, cards, prev.p); const b = judge.rule(game, level, cards, prev.ref); assert.ok(judge.sameKind(a, b), `${game} 打${level} ${show(cards)} 压 ${show(prev.p.cards)}：${a?.type} / ${b}`); duel++; }
+      if (prev && prev.level === level) { const a = climb.resolve(R, cards, prev.p); const b = judge.rule(game, level, cards, prev.ref, a); assert.ok(judge.sameKind(a, b), `${game} 打${level} ${show(cards)} 压 ${show(prev.p.cards)}：${a?.type} / ${b}`); duel++; }
       if (p && (!prev || below(5) === 0 || prev.level !== level)) prev = { level, p, ref };
       n++;
     }
@@ -138,8 +138,19 @@ const done = (text) => console.log(`第 ${++round} 轮  ${text}`);
         if (style === 0 && size === 14) { const k = kind(); add(k, k); } else if (left % 3 === 2) { const k = kind(); add(k, k); } else if (below(3) === 0) { const k = kind(); add(k, k, k); } else { const k = suits[below(suits.length)] * 9 + below(7); add(k, k + 1, k + 2); }
       }
       if (below(2)) { const j = below(size); const k = kind(); if (c[k] < 4) { c[tiles[j]]--; tiles[j] = k; c[k]++; } }
-      const a = !!V.shape(counts(tiles), []);
-      assert.equal(judge.winning(id, tiles), a, `${V.title} ${tiles}`);
+      // 一半的牌把前面几副亮出来当吃碰杠
+      const melds = [];
+      if (id === 'haerbin' || below(2)) for (const t of [...new Set(tiles)]) {
+        if (melds.length > 3 || below(3) === 0) continue;
+        const type = tiles.filter((q) => q === t).length > 2 ? ['peng', 'peng', 'ming', 'an'][below(4)] : t < 27 && t % 9 < 7 && tiles.includes(t) && tiles.includes(t + 1) && tiles.includes(t + 2) ? 'chi' : '';
+        if (!type || (['ming', 'an'].includes(type) && c[t] > 3)) continue;
+        const own = type === 'chi' ? [t, t + 1, t + 2] : [t, t, t];
+        for (const q of own) tiles.splice(tiles.indexOf(q), 1);
+        if (own.length === 3 && (type === 'ming' || type === 'an')) { own.push(t); c[t]++; }
+        melds.push({ type, k: t, tiles: own });
+      }
+      const a = !!V.shape(counts(tiles), melds);
+      assert.equal(judge.winning(id, tiles, melds), a, `${V.title} ${tiles} | ${JSON.stringify(melds)}`);
       n++; if (a) yes++;
     }
   }
@@ -209,7 +220,7 @@ async function hands(id, n, human) {
         const own = v.hands[0].map((x) => x[0]);
         const junk = () => (isMj ? [['chi', below(34)], ['peng', below(34)], ['hu'], ['gang', below(34)], ['drop', below(200)]][below(5)] : shuffle(own).slice(0, 1 + below(Math.min(8, own.length))));
         const good = a.type === 'result' ? true : a.type === 'choice' ? a.options[below(a.options.length)][1] : a.type === 'cut' ? a.at : a.mode === 'swap' ? a.hint
-          : a.mode === 'claim' ? (a.hu ? ['hu'] : below(2) ? ['pass'] : [a.acts[0].a, a.acts[0].k, a.acts[0].open]) : a.mode === 'turn' ? (a.hu ? ['hu'] : ['drop', a.ok[below(a.ok.length)], false])
+          : a.mode === 'claim' ? (a.hu ? ['hu'] : below(2) ? ['pass'] : [a.acts[0].a, a.acts[0].k, a.acts[0].ready]) : a.mode === 'turn' ? (a.hu ? ['hu'] : ['drop', a.ok[below(a.ok.length)], false])
             : a.hints?.length ? a.hints[below(a.hints.length)] : a.mode === 'lead' ? [own[0]] : null;
         const wrong = a.type === 'cards' || a.type === 'mj' ? below(2) : 0;
         setTimeout(() => {
@@ -227,6 +238,17 @@ async function hands(id, n, human) {
 }
 // 10. 提示和电脑：给真人的每个提示都真的能出
 {
+  // 两张百搭时一手牌有几种读法，一样大的也不能误拦
+  for (let level = 2; level < 15; level++) {
+    const R = climb.makeRules('guandan', level);
+    const wild = (i) => ({ id: 90 + i, s: 'h', r: level });
+    for (let a = 2; a < 15; a++) for (let b = a + 1; b < 15; b++) {
+      if (a === level || b === level) continue;
+      const cards = [a, a, b, b].map((r, i) => ({ id: i, s: 'sd'[i % 2], r })).concat(wild(0), wild(1));
+      const p = climb.resolve(R, cards, null);
+      assert.ok(judge.sameKind(p, judge.rule('guandan', level, cards, null, p)), `打${level} ${show(cards)}`);
+    }
+  }
   let n = 0;
   for (const game of ['guandan', 'daguai', 'doudizhu']) for (let i = 0; i < 400 * X; i++) {
     const level = game === 'doudizhu' ? 2 : 2 + below(13);
@@ -235,8 +257,8 @@ async function hands(id, n, human) {
     const hand = all.slice(0, 27);
     const lead = climb.options(R, all.slice(27, 54), null);
     const prev = below(3) ? lead[below(lead.length)] : null;
-    const ref = prev && judge.rule(game, level, prev.cards, null);
-    for (const p of climb.options(R, hand, prev)) { if (n % 3 === 0 || p.cards.length === 5) assert.ok(judge.sameKind(p, judge.rule(game, level, p.cards, ref)), `${game} 打${level} 提示 ${show(p.cards)}（${p.type}）`); n++; }
+    const ref = prev && judge.rule(game, level, prev.cards, null, prev);
+    for (const p of climb.options(R, hand, prev)) { if (n % 3 === 0 || p.cards.length === 5) assert.ok(judge.sameKind(p, judge.rule(game, level, p.cards, ref, p)), `${game} 打${level} 提示 ${show(p.cards)}（${p.type}）`); n++; }
   }
   done(`提示：${n} 个提示抽查三分之一以上，都真的能出`);
 }
