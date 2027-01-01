@@ -271,6 +271,7 @@ for (const decks of [1, 2]) {
   let tricks = 0;
   let throws = 0;
   let forced = 0;
+  const ends = new Set();
   for (let g = 0; g < N / 10; g++) {
     const level = 2 + below(13);
     const suit = [null, 's', 'h', 'c', 'd'][below(5)];
@@ -324,13 +325,14 @@ for (const decks of [1, 2]) {
         if (lastLead.length === 1) assert.equal(r.trick.winner, winner(level, suit, r.trick.plays), `打${level} 主${suit}：` + r.trick.plays.map((p) => p.seat + ':' + show(p.cards)).join(' / '));
         if (r.trick.winner % 2 !== dealer % 2) pts += total(r.trick.plays.flatMap((p) => p.cards));
         if (H.over && r.trick.winner % 2 !== dealer % 2) {
-          const u = lastLead[0];
-          pts += total(H.bottom) * (u.kind === 's' ? 2 : u.kind === 'p' ? 4 : u.cards.length * 2);
+          pts += total(H.bottom) * 2; // 怎么收尾都是加倍
+          ends.add(lastLead[0].kind);
         }
       }
     }
     assert.equal(H.score, pts, '分数对不上');
   }
+  assert.ok(ends.has('s') && (decks === 1 || ends.size > 1), '单张和对子收尾都要抽到');
   console.log(`ok  ${decks === 1 ? '四十分' : '八十分'}：${tricks} 轮的赢家和分数一致，甩牌 ${throws} 次、被压回 ${forced} 次都对`);
 }
 console.log('裁判没有意见');

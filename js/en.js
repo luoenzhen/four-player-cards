@@ -99,12 +99,12 @@ export const PATTERNS = [
   [re('(\\d+) 分'), (t, n) => many(n, 'point')], [re('亮 (.+)'), 'Declare $1'], [re('#([shcd]) 一对 (.+)'), (t, s, r) => `#${s} pair of ${plural(t(r))}`], [re('#([shcd]) (.+)'), '#$1 $2'],
   [re('打 (\\S+)，抓到 \\S+ 就可以亮主'), 'Playing level $1. Draw a $1 to declare trumps'],
   [re('@(\\d) 进贡 (.+) 给 @(\\d)'), (t, a, c, b) => `Tribute: @${a} gives ${t(c)} to @${b}`], [re('@(\\d) 还 (.+) 给 @(\\d)'), (t, a, c, b) => `Return: @${a} gives ${t(c)} to @${b}`], [re('还一张牌给 @(\\d)，10 以下的才行'), 'Return a card to @$1, 10 or lower'],
-  [re('@(\\d) 在扣底'), '@$1 burying cards'], [re('选 (\\d+) 张扣到底下。闲家赢最后一轮时，底牌的分翻倍归他们'), 'Bury $1 cards. If the defenders win the last trick, points here count extra for them'], [re('@(\\d) 最大(?:，这一轮 (\\d+) 分)?'), (t, a, n) => `Trick to @${a}` + (n ? `, ${many(n, 'point')}` : '')], [re('闲家抠底：底牌 (\\d+) 分，乘 (\\d+)，加 (\\d+) 分'), 'Defenders win the bottom: $1 points × $2 = $3'],
+  [re('@(\\d) 在扣底'), '@$1 burying cards'], [re('选 (\\d+) 张扣到底下。闲家赢最后一轮时，底牌的分翻倍归他们'), 'Bury $1 cards. If the defenders win the last trick, points here count double for them'], [re('@(\\d) 最大(?:，这一轮 (\\d+) 分)?'), (t, a, n) => `Trick to @${a}` + (n ? `, ${many(n, 'point')}` : '')], [re('闲家抠底：底牌 (\\d+) 分，加倍算 (\\d+) 分'), 'Defenders win the bottom: $1 points, doubled to $2'],
   // 扑克结算
   [re('赢了 (\\d+) 分'), (t, n) => `You won ${many(n, 'point')}`], [re('输了 (\\d+) 分'), (t, n) => `You lost ${many(n, 'point')}`], [re('地主 @(\\d) 先出完'), 'Landlord went out first (@$1)'], [re('农民 @(\\d) 先出完'), 'A farmer went out first (@$1)'], [re('叫 (\\d+) 分'), 'Bid $1'], [re('六张以上的炸弹翻了 (\\d+) 番'), 'big bombs doubled it $1 times'], [re('@(\\d)（地主）'), '@$1 (landlord)'],
   [re('赢了，升 (\\d+) 级'), (t, n) => `You won and go up ${many(n, 'level')}`], [re('对方升 (\\d+) 级'), (t, n) => `Opponents go up ${many(n, 'level')}`], [re('先后：(.+)'), (t, l) => 'Order: ' + l.split('、').join(', ')], [re('下一局打 (\\S+)'), 'Next hand: level $1'], [re('@(\\d) 先走完，(.+)'), (t, a, r) => `First out: @${a}, ${t(r)}`], [re('另一方还有 (\\d+) 家没走完'), (t, n) => `with ${many(n, 'opponent')} still holding cards`], [re('下一局 @(\\d) 先出，打 (\\S+)'), 'Next hand: @$1 leads, level $2'],
   [re('守住了，升 (\\d+) 级'), (t, n) => `You held and go up ${many(n, 'level')}`], [re('对方守住了，升 (\\d+) 级'), (t, n) => `Opponents held and go up ${many(n, 'level')}`], [re('(上台了|对方上台)，升 (\\d+) 级'), (t, k, n) => `${t(k)} and go up ${many(n, 'level')}`],
-  [re('闲家抓到 (\\d+) 分，(没到|够了) (\\d+) 分(?:（其中抠底 (\\d+) 分）)?'), (t, n, k, m, b) => `Defenders captured ${n} of the ${m} needed` + (b ? ` (${b} from the bottom)` : '')], [re('下一局 @(\\d) 坐庄，打 (\\S+)'), 'Next hand: @$1 deals, level $2'],
+  [re('闲家抓到 (\\d+) 分，(没到|够了) (\\d+) 分(?:（其中抠底 (\\d+) 分，加倍算 (\\d+) 分）)?'), (t, n, k, m, a, b) => `Defenders captured ${n} of the ${m} needed` + (b ? ` (the bottom’s ${a} doubled to ${b})` : '')], [re('下一局 @(\\d) 坐庄，打 (\\S+)'), 'Next hand: @$1 deals, level $2'],
   // 麻将
   [re('胡 (.+)'), 'Hu, $1'], [re('打~T~'), (t, x) => 'Discard ' + tile(t, x)], [re('敲，打~T~'), (t, x) => 'Knock with ' + tile(t, x)], [re('听牌，打~T~'), (t, x) => 'Ready, discard ' + tile(t, x)], [re('没开门 (\\d) 家'), (t, n) => many(n, 'loser') + ' never opened'], [re('缺([万筒条])'), 'Void $1'], [re('先打完([万筒条])'), 'Discard all your $1 first'], [re('选了 (\\d) 张'), '$1 selected'], [re('共 (\\d+) 种'), '$1 kinds'],
   [re('换三张：选同一门的三张，给(.+)'), (t, w) => `Pass three tiles of one suit to: ${t(w)}`], [re('三张牌换给了(.+)'), 'Three tiles passed: $1'], [re('第([一二三])个胡'), (t, n) => ({ 一: '1st', 二: '2nd', 三: '3rd' })[n] + ' to win'],
@@ -128,7 +128,7 @@ const shengji = (one) => [
     'While cards are dealt, anyone who draws a level card may declare its suit as trumps. In the first hand the declarer becomes dealer.' + (one ? '' : ' A pair of level cards overturns a single, and a pair of jokers overturns to no trump.'),
     'If nobody declares, the bottom cards decide.',
     `The dealer picks up the ${one ? 6 : 8} bottom cards and buries the same number.`,
-    one ? 'If the defenders win the last trick, they get double the points in the bottom.' : 'If the defenders win the last trick, they get the points in the bottom: ×2 with a single, ×4 with a pair, and more with a tractor.'
+    'If the defenders win the last trick, they get double the points in the bottom.'
   ]],
   ['Ranking and following', [
     'Trumps from high to low: Big Joker, Small Joker, the level card in the trump suit, the other level cards, then the trump suit.',

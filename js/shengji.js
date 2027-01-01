@@ -251,11 +251,9 @@ export class ShengjiHand {
   finish(trick) {
     this.over = true;
     this.bottomPoints = 0;
-    this.bottomTimes = 0;
     if (this.attacker(trick.winner)) {
-      const big = trick.lead.units[0];
-      this.bottomTimes = big.kind === 's' ? 2 : big.len * 4;
-      this.bottomPoints = sumPoints(this.bottom) * this.bottomTimes;
+      // 抠底一律加倍，不管最后一轮出的是单张、对子还是拖拉机
+      this.bottomPoints = sumPoints(this.bottom) * 2;
       this.score += this.bottomPoints;
     }
     this.result = settle(this.decks, this.score);

@@ -252,6 +252,7 @@ function layout() {
   const note = $('note');
   note.style.left = W / 2 + 'px';
   if (V.pose) note.style.top = (tall ? G.barY - (V.pose.kind === 'cut' ? 106 : 48) : small ? 24 : 96) + 'px';
+  else if (V.showBottom && V.bottom.length) note.style.top = G.mid + G.ph / 2 + (small ? 18 : 30) + 'px'; // 底牌翻在正中间，字放到牌下面
   else note.style.top = (small && !tall ? G.mid + 2 : G.mid) + 'px';
   const text = rich(V.ask?.note || V.note);
   if (note.dataset.h !== text) { note.dataset.h = text; note.innerHTML = text; }

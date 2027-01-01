@@ -588,7 +588,8 @@ export class Table {
     S.now = -1;
     S.showBottom = true;
     const bp = H.bottomPoints;
-    if (bp) S.note = `闲家抠底：底牌 ${sumPoints(H.bottom)} 分，乘 ${H.bottomTimes}，加 ${bp} 分`;
+    if (bp) S.note = `闲家抠底：底牌 ${sumPoints(H.bottom)} 分，加倍算 ${bp} 分`;
+    score();
     this.show();
     await this.sleep(2400, false);
 
@@ -608,7 +609,7 @@ export class Table {
         const title = final ? (won ? '打过 A，赢了整场' : '对方打过 A，赢了整场')
           : side === 0 ? (won ? '守住了，升 ' : '对方守住了，升 ') + steps + ' 级'
             : (won ? '上台了' : '对方上台') + (steps ? '，升 ' + steps + ' 级' : '');
-        const sub = `闲家抓到 ${H.score} 分，${side === 0 ? '没到' : '够了'} ${H.target} 分${bp ? `（其中抠底 ${bp} 分）` : ''}。` + (final ? '' : `下一局 @${next} 坐庄，打 ${rankName(now[team])}。`);
+        const sub = `闲家抓到 ${H.score} 分，${side === 0 ? '没到' : '够了'} ${H.target} 分${bp ? `（其中抠底 ${bp / 2} 分，加倍算 ${bp} 分）` : ''}。` + (final ? '' : `下一局 @${next} 坐庄，打 ${rankName(now[team])}。`);
         return { won, title, sub, score: H.score, lv: [now[me % 2], now[1 - (me % 2)]], captured, bottom };
       }
     };
