@@ -25,6 +25,8 @@ const words = {
   知道了: 'Got it', '各地各桌的算法常有出入，这里按上面写的算。': 'House rules vary from place to place. This game scores exactly as written above.',
   出牌快慢: 'Speed', 慢: 'Slow', 正常: 'Normal', 快: 'Fast', '搓牌、洗牌': 'Shuffling', 自己来: 'By hand', 跳过动画: 'Skip animation', 音效: 'Sound effects', 背景音乐: 'Background music', 轻: 'Soft', 适中: 'Medium', 响: 'Loud', 开: 'On', 关: 'Off', '托管，电脑替你打': 'Let the computer play for you', 语言: 'Language', 麻将桌: 'Mahjong table', 立体: '3D', 平面: 'Flat',
   清掉所有进度: 'Clear all progress', '进度清掉了，都从头打起': 'Progress cleared. Every game starts from the beginning', 好了: 'Done', '这台机器跑不动立体的桌子': 'This device can’t run the 3D table',
+  剩下的主牌一起出: 'All remaining trumps',
+  '没人管得上你的主牌了，可以一起出': 'Nobody can beat your trumps now. Play them all together',
   歇一歇: 'Take a break', 真该歇歇了: 'Time for a real break', '起来走两步，喝口水，看看远处。牌桌在这儿等你。': 'Get up, walk around, drink some water and look at something far away. The table will wait for you.',
   再玩一会儿: 'Play a bit more', 起来动一动: 'Take a break', '不歇了，接着打': 'Back to the game', 接着打: 'Back to the game', 歇好了: 'Well rested', 让电脑先替我打: 'Let the computer play for me', 连着玩多久提醒我歇歇: 'Remind me to take a break after', 每次歇多久: 'Break length',
   '站起来，在屋里走几步': 'Stand up and walk around', 喝几口水: 'Drink some water', 两个肩膀往后转十圈: 'Roll your shoulders back ten times', '脖子慢慢往左、往右各转一下': 'Turn your head slowly left, then right', '看看窗外远处，让眼睛歇一歇': 'Look out of the window to rest your eyes',
@@ -82,6 +84,7 @@ export const SHORT = { 庄: 'D', 缺万: 'no Char', 缺筒: 'no Dots', 缺条: '
 export const PATTERNS = [
   [re('你已经连着玩了 (?:(\\d+) 小时)? ?(?:(\\d+) 分钟)?。'), (t, h, m) => `You have been playing for ${[h && many(h, 'hour'), m && many(m, 'minute')].filter(Boolean).join(' ')}.`],
   [re('(\\d+) 分钟'), '$1 min'],
+  [re('一起出 (\\d+) 张'), 'Play all $1 together'],
   [re('(.+)，四人牌桌'), '$1, Four-Player Table'],
   [re('来打牌，房号 (.+)'), 'Join my game. Room code $1'],
   [re('(.+)（掉线，电脑先打）'), '$1 (offline, computer playing)'],
@@ -103,6 +106,7 @@ export const PATTERNS = [
   // 扑克结算
   [re('赢了 (\\d+) 分'), (t, n) => `You won ${many(n, 'point')}`], [re('输了 (\\d+) 分'), (t, n) => `You lost ${many(n, 'point')}`], [re('地主 @(\\d) 先出完'), 'Landlord went out first (@$1)'], [re('农民 @(\\d) 先出完'), 'A farmer went out first (@$1)'], [re('叫 (\\d+) 分'), 'Bid $1'], [re('六张以上的炸弹翻了 (\\d+) 番'), 'big bombs doubled it $1 times'], [re('@(\\d)（地主）'), '@$1 (landlord)'],
   [re('赢了，升 (\\d+) 级'), (t, n) => `You won and go up ${many(n, 'level')}`], [re('对方升 (\\d+) 级'), (t, n) => `Opponents go up ${many(n, 'level')}`], [re('先后：(.+)'), (t, l) => 'Order: ' + l.split('、').join(', ')], [re('下一局打 (\\S+)'), 'Next hand: level $1'], [re('@(\\d) 先走完，(.+)'), (t, a, r) => `First out: @${a}, ${t(r)}`], [re('另一方还有 (\\d+) 家没走完'), (t, n) => `with ${many(n, 'opponent')} still holding cards`], [re('下一局 @(\\d) 先出，打 (\\S+)'), 'Next hand: @$1 leads, level $2'],
+  [re('(5|10|K) 必打，停在 (?:5|10|K)'), 'Level $1 must be played, so it stops there'], [re('(5|10|K) 必打，坐庄打过才能升'), 'Level $1 must be won as dealer before moving up'], [re('(你们|对方)打 J 输了，一勾到底，退回 2'), (t, w) => `${w === '你们' ? 'You' : 'Opponents'} lost on level J and drop back to 2`],
   [re('守住了，升 (\\d+) 级'), (t, n) => `You held and go up ${many(n, 'level')}`], [re('对方守住了，升 (\\d+) 级'), (t, n) => `Opponents held and go up ${many(n, 'level')}`], [re('(上台了|对方上台)，升 (\\d+) 级'), (t, k, n) => `${t(k)} and go up ${many(n, 'level')}`],
   [re('闲家抓到 (\\d+) 分，(没到|够了) (\\d+) 分(?:（其中抠底 (\\d+) 分，加倍算 (\\d+) 分）)?'), (t, n, k, m, a, b) => `Defenders captured ${n} of the ${m} needed` + (b ? ` (the bottom’s ${a} doubled to ${b})` : '')], [re('下一局 @(\\d) 坐庄，打 (\\S+)'), 'Next hand: @$1 deals, level $2'],
   // 麻将
@@ -122,7 +126,9 @@ const shengji = (one) => [
     'You and the player across are partners. Start at level 2 and work up to A. The side that holds the deal and gets past A wins the match.',
     'Only 5s, 10s and kings score: a 5 is worth 5, a 10 or king is worth 10. That is ' + (one ? '100' : '200') + ' points in all.',
     one ? 'The defenders take over the deal with 40 points, go up one level with 80 and two with 100. Below 40 the dealer’s side goes up one level, or two if the defenders got nothing.'
-      : 'The defenders take over the deal with 80 points, go up one level with 120, two with 160 and three with 200 or more. Below 80 the dealer’s side goes up one level, below 40 two, and three if the defenders got nothing.'
+      : 'The defenders take over the deal with 80 points, go up one level with 120, two with 160 and three with 200 or more. Below 80 the dealer’s side goes up one level, below 40 two, and three if the defenders got nothing.',
+    '5, 10 and K must be played. You cannot jump over them: you stop there, and only go higher after winning a hand at that level as the dealer’s side.',
+    'If the dealer’s side loses while playing level J, it is “hooked” and drops all the way back to 2.'
   ]],
   ['Declaring trumps and burying', [
     'While cards are dealt, anyone who draws a level card may declare its suit as trumps. In the first hand the declarer becomes dealer.' + (one ? '' : ' A pair of level cards overturns a single, and a pair of jokers overturns to no trump.'),
@@ -133,7 +139,8 @@ const shengji = (one) => [
   ['Ranking and following', [
     'Trumps from high to low: Big Joker, Small Joker, the level card in the trump suit, the other level cards, then the trump suit.',
     'Follow the suit that was led. Only when you have none may you discard or trump.' + (one ? '' : ' If you have pairs, follow pairs with pairs, and tractors with tractors.'),
-    'You can throw several combinations at once if nobody can beat any of them. If someone can, only the smallest part is played.'
+    'You can throw several combinations at once if nobody can beat any of them. If someone can, only the smallest part is played.',
+    'When you hold nothing but trumps and nobody can beat them, you can play all the rest together.'
   ]]
 ];
 export const RULES_EN = {

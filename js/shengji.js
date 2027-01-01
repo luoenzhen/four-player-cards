@@ -269,6 +269,13 @@ export class ShengjiHand {
   isTop(seat, unit) {
     return !canTop(this.T, unit, this.unseen(seat, this.T.suitOf(unit.cards[0])));
   }
+  /** 手里只剩主牌，而且从打过的牌就能断定没人管得上：可以一起出完。只用他自己知道的，不看别人的牌。 */
+  sweep(seat) {
+    const hand = this.hands[seat];
+    if (this.lead || hand.length < 2 || hand.some((c) => this.T.suitOf(c) !== 'T')) return false;
+    if ([1, 2, 3].every((r) => this.void[(seat + r) % 4].has('T'))) return true;
+    return split(this.T, hand).every((u) => this.isTop(seat, u));
+  }
   think(seat) {
     return this.lead ? this.thinkFollow(seat) : this.thinkLead(seat);
   }
@@ -277,6 +284,7 @@ export class ShengjiHand {
     const hand = this.hands[seat];
     const mate = (seat + 2) % 4;
     const foes = [(seat + 1) % 4, (seat + 3) % 4];
+    if (this.sweep(seat)) return hand.slice();
     let best = null;
     const trumps = hand.filter((c) => T.suitOf(c) === 'T').length;
     const trumpLeft = this.unseen(seat, 'T').length;
@@ -442,6 +450,23 @@ export function settle(decks, score) {
   if (score < t / 2) return { side: 0, steps: 2 };
   if (score < t) return { side: 0, steps: 1 };
   return { side: 1, steps: Math.min(3, Math.floor((score - t) / (t / 2))) };
+}
+
+export const MUST = [5, 10, 13]; // 必打的级：5、10、K
+/** 从 lv 升 steps 级。必打的级不能跳过，到了就停；站在必打的级上，要自己坐庄打过才能再升。 */
+export function climb(lv, steps, deals) {
+  if (MUST.includes(lv) && !deals) return lv;
+  const top = Math.min(14, lv + steps);
+  return Math.min(top, MUST.find((x) => x > lv) ?? 14);
+}
+/** 一局打完，两队的新级数。庄家打 J 没守住，一勾到底，退回 2。 */
+export function levels(lv, dealerTeam, { side, steps }) {
+  const now = lv.slice();
+  const up = side === 0 ? dealerTeam : 1 - dealerTeam;
+  now[up] = climb(lv[up], steps, side === 0);
+  const hook = side === 1 && lv[dealerTeam] === 11;
+  if (hook) now[dealerTeam] = 2;
+  return { now, up: now[up] - lv[up], held: now[up] < Math.min(14, lv[up] + steps), hook };
 }
 
 const unitName = (T, u) => {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { newDeck, shuffle, cut, below, without, SJ, BJ, sumPoints } from '../js/cards.js';
 import { makeRules, classify, resolve, options, beats, choose, bidValue, ClimbHand, guandanSteps, daguaiSteps, handScore } from '../js/climb.js';
-import { Trump, ShengjiHand, checkLead, checkFollow, split, settle, thinkDeclare, declareOptions, turnBottom } from '../js/shengji.js';
+import { Trump, ShengjiHand, checkLead, checkFollow, split, settle, climb as climbTo, levels, thinkDeclare, declareOptions, turnBottom } from '../js/shengji.js';
 
 const N = Number(process.argv[2] || 300);
 let uid = 1000;
@@ -194,7 +194,7 @@ for (const id of ['guandan', 'doudizhu', 'daguai']) {
   });
 }
 
-function shengji(decks, brains) {
+function shengji(decks, brains, peek) {
   const level = 2 + below(13);
   const deck = shuffle(newDeck(decks));
   const n = decks === 2 ? 25 : 12;
@@ -216,6 +216,7 @@ function shengji(decks, brains) {
   assert.equal(H.hands[dealer].length, n);
   let slow = 0;
   while (!H.over) {
+    peek?.(H);
     const s = H.turn;
     let cards;
     const t0 = performance.now();
@@ -228,6 +229,36 @@ function shengji(decks, brains) {
   assert.equal(total, H.score);
   return { H, slow, declared: !!cur };
 }
+test('升级：5、10、K 必打，打 J 输了一勾到底', () => {
+  assert.deepEqual([[2, 1], [3, 3], [4, 3], [5, 3], [8, 3], [10, 3], [11, 3], [12, 3], [13, 3], [14, 1]].map(([l, n]) => climbTo(l, n, true)), [3, 5, 5, 8, 10, 13, 13, 13, 14, 14]);
+  assert.deepEqual([[5, 3], [10, 1], [13, 2], [6, 2], [4, 2]].map(([l, n]) => climbTo(l, n, false)), [5, 10, 13, 8, 5]);
+  assert.deepEqual(levels([11, 7], 0, { side: 1, steps: 1 }).now, [2, 8]);
+  assert.deepEqual(levels([7, 11], 1, { side: 1, steps: 0 }).now, [7, 2]);
+  assert.deepEqual(levels([11, 7], 0, { side: 0, steps: 1 }).now, [12, 7]); // 打 J 守住了照样升
+  assert.deepEqual(levels([7, 11], 0, { side: 1, steps: 1 }).now, [7, 12]); // 自己没坐庄，不算打 J
+});
+test('只剩主牌、没人管得上就一起出：一定压得住，一把打完', () => {
+  let swept = 0, most = 0, voids = 0;
+  for (let i = 0; i < 300; i++) for (const decks of [1, 2]) {
+    const r = shengji(decks, [1, 1, 1, 1], (H) => {
+      const s = H.turn;
+      if (!H.sweep(s)) return;
+      const n = H.hands[s].length;
+      assert.ok(H.hands[s].every((c) => H.T.suitOf(c) === 'T'));
+      const cards = H.think(s);
+      assert.equal(cards.length, n);
+      const got = H.hands.filter((_, q) => q !== s);
+      assert.equal(checkLead(H.T, cards, got).forced, false);
+      if (got.flat().every((c) => H.T.suitOf(c) !== 'T')) voids++;
+      H.sweeper = s;
+      swept++;
+      most = Math.max(most, n);
+    });
+    if (r.H.sweeper !== undefined) assert.equal(r.H.last.winner, r.H.sweeper);
+  }
+  assert.ok(swept > 20 && most > 2 && voids, `${swept} ${most}`);
+  console.log(`    600 局里有 ${swept} 局一起出完，最多一次 ${most} 张`);
+});
 for (const decks of [1, 2]) {
   const name = decks === 1 ? '四十分' : '八十分';
   test(`${name}：${N} 局电脑互打，全部合规打完`, () => {

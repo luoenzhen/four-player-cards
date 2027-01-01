@@ -4,7 +4,7 @@
 
 import { newDeck, shuffle, cut, below, rankName, sumPoints, cardName, without } from './cards.js';
 import { makeRules, resolve, options, bidValue, ClimbHand, guandanSteps, daguaiSteps, playLabel, tribute, returnable, thinkReturn } from './climb.js';
-import { Trump, ShengjiHand, checkFollow, declareOptions, thinkDeclare, turnBottom, leadName, followName, split } from './shengji.js';
+import { Trump, ShengjiHand, checkFollow, declareOptions, thinkDeclare, turnBottom, leadName, followName, split, levels } from './shengji.js';
 import * as judge from './judge.js';
 import { GAMES } from './texts.js';
 
@@ -564,10 +564,11 @@ export class Table {
       const s = H.turn;
       S.now = s;
       const cards = await this.askTrick(T, H, s);
+      const all = H.sweep(s) && cards.length === H.hands[s].length;
       const r = H.play(cards);
       S.hands = H.hands;
       S.plays[s] = T.sort(r.cards);
-      S.kinds[s] = r.cards.length < 2 ? '' : (r.trick || H.trick.length > 1) ? followName(T, H.lead || r.trick.lead, r.cards, r.wins) : leadName(T, H.lead.units);
+      S.kinds[s] = all ? '剩下的主牌一起出' : r.cards.length < 2 ? '' : (r.trick || H.trick.length > 1) ? followName(T, H.lead || r.trick.lead, r.cards, r.wins) : leadName(T, H.lead.units);
       S.z[s] = r.trick ? 4 : H.trick.length;
       this.fx('card');
       if (r.forced) { S.note = '甩牌失败：有人压得住，只能出小的'; this.toast(s, '甩牌失败，只能出其中小的'); }
@@ -593,10 +594,11 @@ export class Table {
     this.show();
     await this.sleep(2400, false);
 
-    const { side, steps } = H.result;
+    const { side } = H.result;
     const team = side === 0 ? dealer % 2 : 1 - (dealer % 2);
     const final = side === 0 && m.lv[team] === 14;
-    if (!final) m.lv[team] = Math.min(14, m.lv[team] + steps);
+    const { now: to, up, held, hook } = levels(m.lv, dealer % 2, H.result);
+    if (!final) m.lv = to;
     m.dealer = side === 0 ? (dealer + 2) % 4 : (dealer + 1) % 4;
     const now = m.lv.slice();
     const next = m.dealer;
@@ -607,10 +609,12 @@ export class Table {
       view: (me) => {
         const won = team === me % 2;
         const title = final ? (won ? '打过 A，赢了整场' : '对方打过 A，赢了整场')
-          : side === 0 ? (won ? '守住了，升 ' : '对方守住了，升 ') + steps + ' 级'
-            : (won ? '上台了' : '对方上台') + (steps ? '，升 ' + steps + ' 级' : '');
+          : side === 0 ? (won ? '守住了，升 ' : '对方守住了，升 ') + up + ' 级'
+            : (won ? '上台了' : '对方上台') + (up ? '，升 ' + up + ' 级' : '');
         const sub = `闲家抓到 ${H.score} 分，${side === 0 ? '没到' : '够了'} ${H.target} 分${bp ? `（其中抠底 ${bp / 2} 分，加倍算 ${bp} 分）` : ''}。` + (final ? '' : `下一局 @${next} 坐庄，打 ${rankName(now[team])}。`);
-        return { won, title, sub, score: H.score, lv: [now[me % 2], now[1 - (me % 2)]], captured, bottom };
+        const at = rankName(now[team]);
+        const more = final ? '' : (held ? (up ? `${at} 必打，停在 ${at}。` : `${at} 必打，坐庄打过才能升。`) : '') + (hook ? `${won ? '对方' : '你们'}打 J 输了，一勾到底，退回 2。` : '');
+        return { won, title, sub: sub + more, score: H.score, lv: [now[me % 2], now[1 - (me % 2)]], captured, bottom };
       }
     };
   }
@@ -618,6 +622,7 @@ export class Table {
     const lead = H.lead;
     const ks = (cards) => cards.map((c) => this.k.get(c.id));
     const hints = [];
+    const all = H.sweep(s);
     if (this.port.human(s)) {
       const seen = new Set();
       for (const c of [H.think(s), ...(lead ? H.candidates(s) : [])]) {
@@ -625,7 +630,7 @@ export class Table {
         if (!seen.has(key)) { seen.add(key); hints.push(ks(c)); }
       }
     }
-    return this.ask(s, { type: 'cards', mode: lead ? 'follow' : 'lead', lead: lead && lead.cards.map((c) => [this.k.get(c.id), c.r, c.s]), hints: hints.slice(0, 40), note: lead ? '' : '你先出' }, () => this.agreedTrick(T, H, s), (v) => {
+    return this.ask(s, { type: 'cards', mode: lead ? 'follow' : 'lead', lead: lead && lead.cards.map((c) => [this.k.get(c.id), c.r, c.s]), hints: hints.slice(0, 40), all, note: lead ? '' : all ? '没人管得上你的主牌了，可以一起出' : '你先出' }, () => this.agreedTrick(T, H, s), (v) => {
       const cards = this.pickCards(s, v);
       if (!cards?.length) return undefined;
       const ok = lead ? checkFollow(T, H.hands[s], lead, cards).ok : cards.every((c) => T.suitOf(c) === T.suitOf(cards[0]));

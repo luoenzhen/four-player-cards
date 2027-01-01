@@ -90,7 +90,22 @@ for (let g = 0; g < N * 20; g++) {
 }
 console.log(`ok  进贡 ${N * 20} 次，抗贡 ${resist}，双下 ${twice}`);
 
-// 3. 整场打到 A：级数只升不乱跳，结束条件对
+// 照规矩一级一级走：5、10、K 到了就停，没坐庄就不能从必打的级往上走；坐庄打 J 输了退回 2
+const met = { stop: 0, wait: 0, hook: 0 };
+function checkLevels(id, before, m, t) {
+  const s = settle(id === 'sishi' ? 1 : 2, t.H.score);
+  const dt = t.H.dealer % 2;
+  const team = s.side ? 1 - dt : dt;
+  const must = new Set([5, 10, 13]);
+  const want = before.lv.slice();
+  for (let k = 0; k < s.steps && want[team] < 14; k++) {
+    if (must.has(want[team]) && (k || s.side)) { met[k ? 'stop' : 'wait']++; break; }
+    want[team]++;
+  }
+  if (s.side && before.lv[dt] === 11) { want[dt] = 2; met.hook++; }
+  assert.deepEqual(m.lv, want, id + ' 级数不对 ' + JSON.stringify([before, m, s]));
+}
+// 3. 整场打到 A：级数不乱跳，结束条件对
 Table.prototype.sleep = async function () { if (!this.alive) throw new Left(); await null; };
 for (const id of ['sishi', 'bashi', 'daguai', 'guandan', 'doudizhu']) {
   let done = 0;
@@ -113,7 +128,8 @@ for (const id of ['sishi', 'bashi', 'daguai', 'guandan', 'doudizhu']) {
           if (reset && Math.max(...before.lv) === 14) { wins++; maxHands = Math.max(maxHands, n); n = 0; }
           else {
             const up = [m.lv[0] - before.lv[0], m.lv[1] - before.lv[1]];
-            assert.ok(up.every((x) => x >= 0 && x <= 3) && up.filter((x) => x > 0).length <= 1, id + ' 级数乱跳 ' + JSON.stringify([before, m]));
+            if (id === 'sishi' || id === 'bashi') checkLevels(id, before, m, t);
+            else assert.ok(up.every((x) => x >= 0 && x <= 3) && up.filter((x) => x > 0).length <= 1, id + ' 级数乱跳 ' + JSON.stringify([before, m]));
             assert.ok(m.lv.every((x) => x <= 14));
             if (id === 'sishi' || id === 'bashi') {
               assert.ok(m.dealer >= 0 && m.dealer < 4);
@@ -125,7 +141,7 @@ for (const id of ['sishi', 'bashi', 'daguai', 'guandan', 'doudizhu']) {
           }
           before = structuredClone(reset ? freshMatch(id) : m);
           if (wins >= want) { t.stop(); ok(); }
-          assert.ok(n < 400, id + ' 一场打不完');
+          assert.ok(n < 3000, id + ' 一场打不完');
         } catch (e) { t.stop(); no(e); }
       }
     });
@@ -133,4 +149,6 @@ for (const id of ['sishi', 'bashi', 'daguai', 'guandan', 'doudizhu']) {
   });
   console.log(id === 'doudizhu' ? `ok  doudizhu：${done} 局，总分始终为零` : `ok  ${id}：打完 ${wins} 整场，共 ${done} 局，最长一场 ${maxHands} 局`);
 }
+assert.ok(met.stop && met.wait && met.hook, '必打和勾到底都要碰到 ' + JSON.stringify(met));
+console.log('ok  必打停下、必打要坐庄、一勾到底', JSON.stringify(met));
 process.exit(0);

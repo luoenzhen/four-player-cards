@@ -253,6 +253,7 @@ function layout() {
   note.style.left = W / 2 + 'px';
   if (V.pose) note.style.top = (tall ? G.barY - (V.pose.kind === 'cut' ? 106 : 48) : small ? 24 : 96) + 'px';
   else if (V.showBottom && V.bottom.length) note.style.top = G.mid + G.ph / 2 + (small ? 18 : 30) + 'px'; // 底牌翻在正中间，字放到牌下面
+  else if (small && !$('bar').children.length && V.plays?.some((x) => x.length)) note.style.top = G.barY + 'px'; // 手机上中间摆满了牌，话放到按钮那一行
   else note.style.top = (small && !tall ? G.mid + 2 : G.mid) + 'px';
   const text = rich(V.ask?.note || V.note);
   if (note.dataset.h !== text) { note.dataset.h = text; note.innerHTML = text; }
@@ -463,9 +464,11 @@ function present(a) {
     };
     if (prev) rows.push([a.hints.length ? '不要' : '要不起', () => done(null)]);
   } else if (a.mode === 'lead') {
+    if (a.all) hand.forEach((c) => sel.add(c.id)); // 剩下的主牌先替他全选上
     check = (cs) => {
       if (cs.some((c) => T.suitOf(c) !== T.suitOf(cs[0]))) return { ok: false, why: '领出要出同一门的牌' };
       const units = split(T, cs);
+      if (a.all && units.length > 1) return { ok: true, name: `一起出 ${cs.length} 张` };
       // 不相连的几手一起出是甩牌，先说清楚，再点一次才真的出
       return { ok: true, name: (units.length > 1 && sure ? '确定' : units.length > 1 ? '' : '出 ') + leadName(T, units), ask: units.length > 1 };
     };
