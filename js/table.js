@@ -7,9 +7,12 @@ import { makeRules, resolve, options, bidValue, ClimbHand, guandanSteps, daguaiS
 import { Trump, ShengjiHand, checkFollow, declareOptions, thinkDeclare, turnBottom, leadName, followName, split, levels } from './shengji.js';
 import * as judge from './judge.js';
 import { GAMES } from './texts.js';
+import { Tape, print } from './tape.js';
 
 export class Left extends Error {}
 const BOT = Symbol('bot');
+/** 让手头的事都做完再往下，又不用真的等几毫秒。 */
+const turn = () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); });
 const SUIT_WORD = { s: '#s 黑桃', h: '#h 红桃', c: '#c 梅花', d: '#d 方块' };
 export const freshMatch = (id) => (id === 'doudizhu' ? { score: [0, 0, 0, 0], first: null } : { lv: [2, 2], dealer: null, order: null });
 
@@ -29,19 +32,34 @@ export function goodMatch(id, m) {
  *   send(seat, view)  把画面交给这个座位
  *   opts()  { speed: 0–2, quick }
  *   saved(match)  一局打完，存进度
+ * 单机还给这几样，打到一半被关掉才能接着打：
+ *   keep(记录)  每走一步存一次；一局打完给 null
+ *   auto(on)  重放到你开关托管的地方；不带参数就问现在是不是托管
+ *   live()  重放完了；stale()  记录对不上，没法接着打
  */
 export class Table {
-  constructor(id, match, port) {
+  /** log 是上次没打完的记录（goodTape 检查过的），给了就先重放到那一刻。 */
+  constructor(id, match, port, log) {
     Object.assign(this, { id, port, match, alive: true, asks: [null, null, null, null], n: 0, hid: 0, fxn: 0, toasts: [null, null, null, null] });
+    if (log) { this.reel = new Tape(null, log); this.match = log.match; this.n = log.n0; }
     this.blank();
   }
 
   // ---------- 和座位打交道 ----------
-  sleep(ms, scale = true) {
-    const f = scale ? [1.6, 1, 0.4][this.port.opts().speed] : 1;
+  async sleep(ms, scale = true) {
+    if (this.reel) this.reel.t++;
+    if (this.reel?.back) { // 正在重放，不用真的等
+      await turn();
+      this.replay();
+      if (!this.alive) throw new Left();
+      if (this.reel?.back) return;
+    }
+    await this.wait(ms * (scale ? [1.6, 1, 0.4][this.port.opts().speed] : 1));
+  }
+  wait(ms) {
     return new Promise((ok, no) => {
       this.wake = no;
-      setTimeout(() => (this.alive ? ok() : no(new Left())), ms * f);
+      setTimeout(() => (this.alive ? ok() : no(new Left())), ms);
     });
   }
   stop() {
@@ -51,7 +69,7 @@ export class Table {
     this.wake?.(new Left());
   }
   /** 问一个座位要答案。真人不在或者中途掉线，就用 bot() 的。read(答案) 返回 undefined 表示不合规矩，重新问。 */
-  async ask(seat, req, bot, read = (v) => v, think = 620 + below(420)) {
+  async ask(seat, req, bot, read = (v) => v, think = 620 + Math.random() * 420) {
     for (;;) {
       if (!this.port.human(seat)) {
         this.show();
@@ -62,6 +80,7 @@ export class Table {
       const got = await new Promise((ok, no) => {
         this.asks[seat] = { n: ++this.n, req, ok, no };
         this.show();
+        if (!seat) turn().then(() => (this.reel?.back ? this.replay() : this.asks[0]?.ok === ok && this.keep()));
       });
       this.asks[seat] = null;
       if (got === BOT) { think = 300; continue; }
@@ -72,17 +91,85 @@ export class Table {
   }
   answer(seat, n, val) {
     const a = this.asks[seat];
-    if (a && a.n === n) a.ok(val);
+    if (!a || a.n !== n) return;
+    this.note(seat, 'ans', val);
+    a.ok(val);
   }
   /** 真人离开或改成托管：正等着的问题交给电脑。 */
   handOver(seat) {
-    this.asks[seat]?.ok(BOT);
+    if (!this.asks[seat]) return;
+    this.note(seat, 'bot');
+    this.asks[seat].ok(BOT);
+  }
+  /** 你开关托管。 */
+  auto(on) { this.note(0, 'auto', on); }
+  /** 你在发牌的时候亮主。 */
+  declare(seat, suit) {
+    if (!this.onDeclare) return;
+    this.onDeclare(seat, suit);
+    this.note(seat, 'declare', suit);
+  }
+
+  // ---------- 记下来，好接着打（见 tape.js） ----------
+  note(seat, kind, val = null) {
+    const r = this.reel;
+    if (seat || !r || r.back || r.busy) return;
+    r.log.inputs.push([r.t, this.n, kind, val]);
+    this.keep();
+  }
+  keep() {
+    const r = this.reel;
+    if (!this.port.keep || !r || r.back || r.busy || !this.alive) return;
+    Object.assign(r.log, { t: r.t, n: this.n, sig: print(this.view(0)) });
+    this.port.keep(r.log);
+  }
+  replay() {
+    const { reel: r } = this;
+    if (!r?.back || !this.alive) return;
+    const { log, back } = r;
+    for (; back.i < log.inputs.length; back.i++) {
+      const [t, n, kind, val] = log.inputs[back.i];
+      if (t !== r.t || n !== this.n) { if (t < r.t || n < this.n) this.stale(); return; }
+      if (kind === 'auto') this.port.auto(!!val);
+      else if (kind === 'declare') this.onDeclare?.(0, val);
+      else if (!this.asks[0]) return this.stale();
+      else this.asks[0].ok(kind === 'bot' ? BOT : val);
+    }
+    if (r.t > log.t || this.n > log.n) return this.stale();
+    if (r.t < log.t || this.n < log.n) return;
+    if (print(this.view(0)) !== log.sig) return this.stale();
+    r.back = null;
+    this.S.fx = null;
+    this.toasts = [null, null, null, null];
+    this.port.live?.();
+    this.show();
+  }
+  stale() { this.stop(); this.port.stale?.(); }
+  /** 随机的地方都走这几个，才记得下来。 */
+  below(n) { return this.reel ? this.reel.draw(() => below(n)) : below(n); }
+  mixed(n) { const f = () => shuffle(Array.from({ length: n }, (_, i) => i)); return this.reel ? this.reel.draw(f) : f(); }
+  /** 搓牌切牌这一段不重放，只记最后的牌序。mix 里把 S.deck 弄好。 */
+  async washed(cards, mix) {
+    const { S, reel: r } = this;
+    if (r?.back && r.back.k < r.log.tape.length) {
+      const [ids, t, n, auto] = r.draw();
+      this.port.auto(!!auto);
+      S.deck = ids.map((i) => cards[i]);
+      r.t = t;
+      this.n = n;
+      return;
+    }
+    if (r) r.busy = true;
+    await mix();
+    if (!r) return;
+    r.busy = false;
+    r.log.tape.push([S.deck.map((c) => cards.indexOf(c)), r.t, this.n, !!this.port.auto?.()]);
   }
   show() {
     for (let s = 0; s < 4; s++) this.refresh(s);
   }
   refresh(seat) {
-    if (this.alive) this.port.send(seat, this.view(seat));
+    if (this.alive && !this.reel?.back) this.port.send(seat, this.view(seat));
   }
   fx(name) { this.S.fx = [++this.fxn, name]; }
   toast(seat, text) { this.toasts[seat] = [++this.fxn, text]; }
@@ -99,7 +186,7 @@ export class Table {
     this.hid++;
     this.k = new Map();
     this.byK = new Map();
-    const ks = shuffle(cards.map((_, i) => i));
+    const ks = this.mixed(cards.length);
     cards.forEach((c, i) => { this.k.set(c.id, ks[i]); this.byK.set(ks[i], c); });
   }
   pickCards(seat, ks) {
@@ -136,8 +223,12 @@ export class Table {
   async run() {
     try {
       for (;;) {
+        if (!this.reel?.back) this.reel = new Tape({ id: this.id, match: structuredClone(this.match), auto: !!this.port.auto?.(), n0: this.n });
         const m = structuredClone(this.match);
         const res = await this.play(m);
+        if (this.reel.back) return this.stale();
+        this.reel = null;
+        this.port.keep?.(null);
         this.match = res.final ? this.fresh() : m;
         this.port.saved(this.match);
         this.S.result = (me) => ({ ...res.view(me), final: res.final, deck: res.deck.map((c) => c.id) });
@@ -160,6 +251,16 @@ export class Table {
     const S = this.S;
     const cards = newDeck(decks);
     this.number(cards);
+    await this.washed(cards, () => this.mix(cards));
+    S.pose = null;
+    S.note = '';
+    this.fx('sweep');
+    this.show();
+    await this.sleep(450);
+    return S.deck.slice();
+  }
+  async mix(cards) {
+    const { S } = this;
     S.deck = shuffle(cards);
     if (!this.port.opts().quick) {
       S.phase = 'wash';
@@ -187,12 +288,6 @@ export class Table {
       at = await this.ask(0, { type: 'cut', at }, () => at, (v) => (Number.isInteger(v) && v >= 5 && v <= n - 5 ? v : undefined));
     }
     S.deck = cut(S.deck, at);
-    S.pose = null;
-    S.note = '';
-    this.fx('sweep');
-    this.show();
-    await this.sleep(450);
-    return S.deck.slice();
   }
   async deal(per, start, each) {
     const S = this.S;
@@ -220,7 +315,7 @@ export class Table {
     const R = makeRules(id, level);
     let landlord = null;
     let bid = 0;
-    let leader = m.order ? m.order[0] : below(4);
+    let leader = m.order ? m.order[0] : this.below(4);
     let deck;
     let S;
     const total = (me) => [['总分', String(m.score[me])]];
@@ -237,7 +332,7 @@ export class Table {
       S.bottom = S.deck;
       S.deck = [];
       if (id !== 'doudizhu') break;
-      const first = m.first ?? below(4);
+      const first = m.first ?? this.below(4);
       for (let i = 0; i < 4 && bid < 3; i++) {
         const s = (first + i) % 4;
         S.now = s;
@@ -477,7 +572,7 @@ export class Table {
       return out;
     };
     const deck = await this.wash(decks);
-    const start = m.dealer ?? below(4);
+    const start = m.dealer ?? this.below(4);
     const label = (d) => (d.suit === null ? '无主' : '#' + d.suit + (d.n > 1 ? ' 一对 ' : ' ') + rankName(level));
     const declare = (d) => {
       cur = d;
@@ -637,7 +732,7 @@ export class Table {
       if (this.fairTrick(T, H, s, cards, ok)) return ok ? cards : undefined;
       this.toast(s, '这手牌两套规则说法不一样，换一手出');
       return undefined;
-    }, 560 + below(380));
+    }, 560 + Math.random() * 380);
   }
   fairTrick(T, H, s, cards, ok) {
     let same;

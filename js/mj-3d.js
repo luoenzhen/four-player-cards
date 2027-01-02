@@ -20,6 +20,8 @@ let gl = null;
 let T = null;
 let P = null;
 let face = null;
+let light = null;
+let small = false;
 let W = 0;
 let H = 0;
 let wide = false;
@@ -278,22 +280,52 @@ export async function start(host, fail) {
     gl.shadowMap.type = THREE.PCFSoftShadowMap;
     gl.toneMapping = THREE.NeutralToneMapping;
     gl.toneMappingExposure = 1;
-    face = texture(await atlas());
+    small = quality < 2;
+    face = texture(await atlas(small ? 1024 : 2048));
     face.premultiplyAlpha = true;
     const pm = new THREE.PMREMGenerator(gl);
-    const env = pm.fromScene(studio(), 0.03).texture;
+    const room = studio();
+    light = pm.fromScene(room, 0.03);
+    room.traverse(wipe);
     pm.dispose();
-    T = buildTable(env);
-    P = buildLayer(env);
+    P = buildLayer(light.texture);
     P.sun.shadow.mapSize.setScalar(quality > 1 ? 2048 : 1024);
-    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fall(); });
+    const mine = gl;
+    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (gl === mine) fall(); });
     host.prepend(c);
     return true;
-  } catch (e) { gl.dispose(); gl = null; throw e; }
+  } catch (e) { stop(); throw e; }
 }
-function fall() { cancelAnimationFrame(raf); raf = 0; gl?.domElement.remove(); gl = null; tiles.clear(); onFail(); }
+function wipe(o) {
+  o.geometry?.dispose();
+  o.shadow?.map?.dispose();
+  for (const m of [o.material].flat()) if (m) { for (const v of Object.values(m)) if (v?.isTexture) scrap(v); m.dispose(); }
+  if (o.isInstancedMesh) o.dispose();
+}
+function scrap(t) { t.dispose(); if (t.image?.getContext) t.image.width = t.image.height = 0; }
+/** 全拆掉，显存和画布都还回去。 */
+export function stop() {
+  cancelAnimationFrame(raf);
+  raf = 0;
+  const was = gl;
+  gl = null;
+  for (const s of [T, P]) s?.scene.traverse(wipe);
+  if (face) scrap(face);
+  light?.dispose();
+  T = P = face = light = head = mid = null;
+  W = H = 0;
+  wide = false;
+  slow = [];
+  tiles.clear();
+  if (!was) return;
+  was.dispose();
+  was.forceContextLoss();
+  was.domElement.remove();
+  was.domElement.width = was.domElement.height = 0;
+}
+function fall() { stop(); onFail(); }
 /** 换了语言，牌角上的字母要重画。 */
-export async function repaint() { if (!gl) return; face.image = await atlas(); face.needsUpdate = true; T.shown = ''; ask(); }
+export async function repaint() { if (!gl) return; const old = face.image; face.image = await atlas(small ? 1024 : 2048); face.needsUpdate = true; old.width = old.height = 0; if (T) T.shown = ''; ask(); }
 /** 给反光用的小房间：几块灯。 */
 function studio() {
   const s = new THREE.Scene();
@@ -313,6 +345,7 @@ export function clear() { tiles.clear(); if (T) { T.shown = ''; T.roll = null; T
 const seen = new Set();
 let walls = [];
 export function begin(w, h, big) {
+  if (big && !T) { T = buildTable(light.texture); W = 0; } // 手机用不着整张桌子，不建
   if (w !== W || h !== H) {
     W = w;
     H = h;
@@ -327,7 +360,7 @@ export function begin(w, h, big) {
     P.sun.shadow.camera.updateProjectionMatrix();
     P.ground.scale.set(W * 1.4, H * 1.6, 1);
     P.ground.rotation.x = -LIE;
-    T.fit = '';
+    if (T) T.fit = '';
   }
   wide = big;
   seen.clear();
@@ -537,7 +570,7 @@ function draw(now) {
     set.mesh.setMatrixAt(i, M.compose(p, q, S3.setScalar(s)));
     set.info.setXYZW(i, look[0], look[1], look[2], look[3]);
   };
-  const sets = { T: T.set, P: P.set };
+  const sets = { T: T?.set, P: P.set };
   for (const o of tiles.values()) {
     if (o.to) {
       const a = clamp((performance.now() - o.t0) / time, 0, 1);
@@ -564,7 +597,7 @@ function draw(now) {
       if (a < 1) moving = true;
     }
   }
-  for (const L of ['T', 'P']) {
+  for (const L of T ? ['T', 'P'] : ['P']) {
     const { mesh, info } = sets[L];
     mesh.count = Math.min(n[L], mesh.instanceMatrix.count);
     mesh.instanceMatrix.needsUpdate = true;
@@ -582,7 +615,7 @@ function draw(now) {
       const mean = slow.reduce((a, b) => a + b, 0) / slow.length;
       slow = [];
       if (mean > 70 && !new URLSearchParams(location.search).has('3d')) {
-        if (quality > 0) { quality = 0; gl.setPixelRatio(1); T.lamp.shadow.mapSize.setScalar(1024); T.lamp.shadow.map?.dispose(); T.lamp.shadow.map = null; } else return fall();
+        if (quality > 0) { quality = 0; gl.setPixelRatio(1); if (T) { T.lamp.shadow.mapSize.setScalar(1024); T.lamp.shadow.map?.dispose(); T.lamp.shadow.map = null; } } else return fall();
       }
     }
   }

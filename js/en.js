@@ -27,6 +27,8 @@ const words = {
   清掉所有进度: 'Clear all progress', '进度清掉了，都从头打起': 'Progress cleared. Every game starts from the beginning', 好了: 'Done', '这台机器跑不动立体的桌子': 'This device can’t run the 3D table',
   剩下的主牌一起出: 'All remaining trumps',
   '没人管得上你的主牌了，可以一起出': 'Nobody can beat your trumps now. Play them all together',
+  接着打上次没打完的这一局: 'Picking up your unfinished hand', '上次那一局接不上了，重新发牌': 'The last hand could not be restored, so here is a new deal',
+  '上次意外退出了，接着打这一局。麻将桌先换成平面的，设置里可以换回来': 'The app closed unexpectedly, so your hand continues. The mahjong table is now flat. You can switch back in Settings', '上次意外退出了。麻将桌先换成平面的，设置里可以换回来': 'The app closed unexpectedly. The mahjong table is now flat. You can switch back in Settings',
   歇一歇: 'Take a break', 真该歇歇了: 'Time for a real break', '起来走两步，喝口水，看看远处。牌桌在这儿等你。': 'Get up, walk around, drink some water and look at something far away. The table will wait for you.',
   再玩一会儿: 'Play a bit more', 起来动一动: 'Take a break', '不歇了，接着打': 'Back to the game', 接着打: 'Back to the game', 歇好了: 'Well rested', 让电脑先替我打: 'Let the computer play for me', 连着玩多久提醒我歇歇: 'Remind me to take a break after', 每次歇多久: 'Break length',
   '站起来，在屋里走几步': 'Stand up and walk around', 喝几口水: 'Drink some water', 两个肩膀往后转十圈: 'Roll your shoulders back ten times', '脖子慢慢往左、往右各转一下': 'Turn your head slowly left, then right', '看看窗外远处，让眼睛歇一歇': 'Look out of the window to rest your eyes',

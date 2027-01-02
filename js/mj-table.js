@@ -1,5 +1,5 @@
 // 麻将桌：和打牌的桌子用同一套问答，牌墙、别人的手牌也一样只发编号。
-import { shuffle, below } from './cards.js';
+import { shuffle } from './cards.js';
 import { Table } from './table.js';
 import { counts, suitOf, tileName } from './mj-tiles.js';
 import { MJ, newTiles, handSize, isFlower, waitsOf, meldTiles } from './mj-rules.js';
@@ -104,9 +104,34 @@ export class MjTable extends Table {
     const tiles = newTiles(V);
     this.all = tiles.length;
     this.number(tiles);
+    await this.washed(tiles, () => this.mix(tiles));
+    const deck = S.deck.slice();
+    S.wall = S.deck;
+    S.deck = [];
+    S.pose = null;
+    S.note = '';
+    this.fx('stack');
+    const roll = () => [1 + this.below(6), 1 + this.below(6)];
+    if (m.dealer < 0) {
+      S.dice = roll();
+      this.show();
+      await this.sleep(900);
+      m.dealer = m.first = (S.dice[0] + S.dice[1] - 1) % 4;
+    }
+    S.dealer = m.dealer;
+    // 再掷一次，决定从哪家面前、第几墩开始抓
+    S.dice = roll();
+    const n = S.dice[0] + S.dice[1];
+    S.breakSeat = (m.dealer + n - 1) % 4;
+    S.skip = n;
+    this.show();
+    await this.sleep(700);
+    return deck;
+  }
+  async mix(tiles) {
+    const { S } = this;
     S.deck = shuffle(tiles);
-    const quick = this.port.opts().quick;
-    if (!quick) {
+    if (!this.port.opts().quick) {
       S.phase = 'wash';
       S.pose = { kind: 'wash', n: 0, by: -1 };
       this.show();
@@ -123,28 +148,6 @@ export class MjTable extends Table {
       while ((await this.ask(0, { type: 'choice', options: [['再搓一遍', 'more'], ['砌牌', 'cut', 1]] }, () => 'cut', (v) => (v === 'more' ? v : 'cut'))) === 'more') await swirl();
       S.phase = '';
     }
-    const deck = S.deck.slice();
-    S.wall = S.deck;
-    S.deck = [];
-    S.pose = null;
-    S.note = '';
-    this.fx('stack');
-    const roll = () => [1 + below(6), 1 + below(6)];
-    if (m.dealer < 0) {
-      S.dice = roll();
-      this.show();
-      await this.sleep(900);
-      m.dealer = m.first = (S.dice[0] + S.dice[1] - 1) % 4;
-    }
-    S.dealer = m.dealer;
-    // 再掷一次，决定从哪家面前、第几墩开始抓
-    S.dice = roll();
-    const n = S.dice[0] + S.dice[1];
-    S.breakSeat = (m.dealer + n - 1) % 4;
-    S.skip = n;
-    this.show();
-    await this.sleep(700);
-    return deck;
   }
   async deal4(dealer) {
     const { S, V } = this;
@@ -475,7 +478,7 @@ export class MjTable extends Table {
       const tile = free.find((q) => this.k.get(q.id) === v[1]);
       if (!tile) return undefined;
       return { a: 'drop', tile, ready: !!((v[2] || forced) && V.ready && tips.has(tile.t)) };
-    }, 480 + below(420));
+    }, 480 + Math.random() * 420);
   }
   worthReady(s, w) {
     const { unseen } = this.sight(s);

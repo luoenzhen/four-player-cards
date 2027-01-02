@@ -145,7 +145,16 @@ function picture(src) {
   }
   return images.get(src);
 }
-const fromSvg = (t) => picture('data:image/svg+xml,' + encodeURIComponent(t));
+/** 只画一次的图不留着：每张留着的 SVG 在手机上都要占一两兆。 */
+const once = (src) => new Promise((ok, no) => {
+  const im = new Image();
+  im.onload = () => ok(im);
+  im.onerror = () => no(new Error('图片没有载入：' + src.slice(0, 60)));
+  im.src = src;
+});
+const fromSvg = (t) => once('data:image/svg+xml,' + encodeURIComponent(t));
+/** 画布用完马上缩到零。等浏览器自己回收的话，手机可能先因为内存不够把页面关了。 */
+const free = (...list) => { for (const c of list) if (c?.getContext) c.width = c.height = 0; };
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
 const file = (name) => new URL('../img/' + name, import.meta.url).href;
 
@@ -228,7 +237,7 @@ export async function drawCard(c, W, photo) {
   const full = photo?.mode === 'full';
   if (HEAD[key] && !full) {
     if (c.s === 'j') g.drawImage(await fromSvg(svg(jokerArt(c.r === BJ), W * 2, H * 2)), 0, 0, W, H);
-    else g.drawImage(await picture(file(key + '.svg')), ...frame);
+    else g.drawImage(await once(file(key + '.svg')), ...frame);
   }
   if (photo && HEAD[key]) {
     const im = await picture(photo.src);
@@ -259,6 +268,7 @@ export async function drawCard(c, W, photo) {
       g.restore();
     }
     g.restore();
+    if (shot !== im) free(shot);
     if (full) {
       const mark = c.s === 'j' ? '' : twice(pip(c.s, -62, -109, 44, isRed(c) ? INK.red : INK.black, 0, 'stroke="#fff" stroke-width="110" paint-order="stroke" stroke-linejoin="round"'));
       g.drawImage(await fromSvg(svg(`<path d="M-82.4-130.4H82.4V130.4H-82.4ZM-82.4 0H82.4" fill="none" stroke="${INK.navy}" stroke-width="1.2"/>${mark}`, W * 2, H * 2)), 0, 0, W, H);
@@ -266,7 +276,9 @@ export async function drawCard(c, W, photo) {
   }
   g.globalCompositeOperation = 'multiply';
   g.drawImage(await fromSvg(svg(inkOf(c), W * 2, H * 2)), 0, 0, W, H);
-  return press(ink, W, H);
+  const out = press(ink, W, H);
+  free(ink);
+  return out;
 }
 function press(ink, W, H) {
   const out = canvas(W, H);
@@ -288,7 +300,9 @@ function press(ink, W, H) {
 }
 
 // ---------- 供桌面使用 ----------
-const SIZE = Math.min(420, Math.max(240, Math.round(110 * Math.min(3, globalThis.devicePixelRatio || 1) * 1.15)));
+// 手机上的牌最宽不到 84，按这个大小画就够清楚，比按电脑的大小省一半多
+const phone = Math.min(globalThis.innerWidth || 999, globalThis.innerHeight || 999) < 600;
+const SIZE = Math.min(420, Math.max(240, Math.round((phone ? 84 : 126) * Math.min(3, globalThis.devicePixelRatio || 1))));
 const urls = new Map();
 const making = new Map();
 let deck = {};
@@ -302,10 +316,11 @@ async function make(c) {
   let cv;
   try { cv = await drawCard(c, SIZE, deck[key]); } catch (e) { if (!deck[key]) throw e; cv = await drawCard(c, SIZE); }
   const url = await blobUrl(cv);
+  free(cv);
   if (making.get(key) !== turn) return URL.revokeObjectURL(url);
   const im = new Image();
   im.src = url;
-  await im.decode?.().catch(() => {});
+  await new Promise((ok) => (im.onload = im.onerror = ok));
   const old = urls.get(key);
   urls.set(key, url);
   images.set('keep:' + key, im);
@@ -313,16 +328,19 @@ async function make(c) {
   if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
 }
 async function begin() {
-  const back = press(await (async () => {
+  const back = await (async () => {
     const cv = canvas(SIZE, SIZE * 1.4);
     const g = cv.getContext('2d');
     g.fillStyle = '#fff';
     g.fillRect(0, 0, cv.width, cv.height);
     g.imageSmoothingQuality = 'high';
     g.drawImage(await fromSvg(svg(backArt(), SIZE * 2, SIZE * 2.8)), 0, 0, cv.width, cv.height);
-    return cv;
-  })(), SIZE, Math.round(SIZE * 1.4));
+    const out = press(cv, SIZE, Math.round(SIZE * 1.4));
+    free(cv);
+    return out;
+  })();
   document.documentElement.style.setProperty('--back', `url("${await blobUrl(back)}")`);
+  free(back);
   const t = await (await fetch(file('joker.svg'))).text();
   jokerBody = t.slice(t.indexOf('>') + 1, t.lastIndexOf('</svg>'));
   const all = [];

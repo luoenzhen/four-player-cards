@@ -79,15 +79,18 @@ async function make(t) {
   edge('#4a4030', -K * 0.45, 0.35);
   g.drawImage(im, 0, 0, c.width, c.height);
   const url = await new Promise((ok) => c.toBlob((b) => ok(URL.createObjectURL(b)), 'image/webp', 0.94));
-  keep.push(await load(url));
+  c.width = c.height = cut.width = cut.height = 0; // 画布马上还回去，别等浏览器慢慢收
+  keep[t] = await load(url);
+  const old = urls[t];
   urls[t] = url;
+  if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
   for (const e of document.querySelectorAll(`[data-tile="${t}"]`)) e.style.backgroundImage = `url("${url}")`;
 }
 /** 立体桌子用的一整张图：8 列 6 行，底是透明的，只有刻上去的颜色。 */
-export async function atlas() {
+export async function atlas(size = 2048) {
   await readyArt();
-  const [w, h] = [256, 2048 / 6];
-  const c = Object.assign(document.createElement('canvas'), { width: 2048, height: 2048 });
+  const [w, h] = [size / 8, size / 6];
+  const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
   const g = c.getContext('2d');
   await Promise.all(Array.from({ length: 42 }, async (_, t) => {
     const im = await load(svg(small(t, faceArt(t))));

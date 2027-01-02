@@ -98,7 +98,7 @@ export class Band {
     for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
     for (let i = 0; i < 24; i++) out[i] *= i / 24;
     this.strings.set(midi, b);
-    if (this.strings.size > 36) this.strings.delete(this.strings.keys().next().value);
+    if (this.strings.size > 24) this.strings.delete(this.strings.keys().next().value);
     return b;
   }
   hold(src, ...nodes) {
@@ -211,6 +211,7 @@ export class Band {
 }
 
 // ---------- 什么时候响 ----------
+const phone = globalThis.matchMedia?.('(pointer: coarse)').matches;
 const LOUD = [0, 0.45, 0.9, 1.6];
 const AHEAD = 2.5; // 提前排好这么多秒的音，页面忙一下也不会断
 let level = 0;
@@ -263,7 +264,10 @@ function stop() {
   const t = band.ctx.currentTime;
   g.cancelScheduledValues(t);
   g.setTargetAtTime(0, t, 0.15);
-  quiet = setTimeout(() => band.hush(), 900);
+  quiet = setTimeout(() => {
+    band.hush();
+    if (document.hidden && phone) band.ctx.suspend?.()?.catch?.(() => {}); // 手机切走了就整个歇下来
+  }, 900);
 }
 let touched = false;
 const check = () => { if (level && touched && !document.hidden) start(); else stop(); };

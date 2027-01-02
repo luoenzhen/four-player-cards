@@ -12,6 +12,7 @@ import * as photos from './photos.js';
 import { sound, play as sfx } from './sound.js';
 import { music } from './music.js';
 import * as breaks from './rest.js';
+import { goodTape } from './tape.js';
 import * as net from './net.js';
 import { GAMES, RULES } from './texts.js';
 
@@ -53,6 +54,8 @@ function playMusic(level) {
 }
 playMusic(save.music ? save.loud : 0);
 music.wait();
+const died = !save.flat && solid.died(); // 上次开着立体桌子被系统关掉了，先换成平面的
+if (died) { save.flat = true; store(); }
 solid.setFlat(save.flat);
 {
   const asked = new URLSearchParams(location.search).get('lang');
@@ -83,26 +86,58 @@ const cleanName = (t) => String(t || '').replace(/[\u0000-\u001f\u200b-\u200f\u2
 
 function screen(name) {
   for (const s of ['lobby', 'room', 'table']) $(s).hidden = s !== name;
+  if (name !== 'table') solid.rest();
   title();
 }
 function title() { document.title = tr(!$('table').hidden && view.current() ? GAMES[view.current().game].title + '，四人牌桌' : '四人牌桌'); }
 
 // ---------- 单机 ----------
-function solo(id) {
-  auto = false;
+const HAND = 'four-player-cards-hand';
+let handAt = null; // 接着打的时候，超过几秒还没接上就算了
+function keepHand(log) {
+  try { if (log) localStorage.setItem(HAND, JSON.stringify({ at: Date.now(), tries: 0, log })); else localStorage.removeItem(HAND); } catch { /* 存不了就只是不能接着打 */ }
+}
+/** 上次打到一半被关掉的那一局。连着两次一接就又没了，就不再接。 */
+function lastHand() {
+  try {
+    const h = JSON.parse(localStorage.getItem(HAND));
+    if (!h) return null;
+    keepHand(null);
+    const age = Date.now() - h.at;
+    if (!(age >= 0 && age < 864e5) || !(h.tries < 2) || !goodTape(h.log) || !GAMES[h.log.id] || !goodMatch(h.log.id, h.log.match)) return null;
+    localStorage.setItem(HAND, JSON.stringify({ ...h, tries: h.tries + 1 }));
+    return h.log;
+  } catch { return null; }
+}
+/** 接上以后稳稳过了十几秒，就不算连着出事。 */
+function steady(log) {
+  setTimeout(() => {
+    try { const h = JSON.parse(localStorage.getItem(HAND)); if (h?.tries && h.log.n0 === log.n0) localStorage.setItem(HAND, JSON.stringify({ ...h, tries: 0 })); } catch { /* 没有就算了 */ }
+  }, 15000);
+}
+function solo(id, old) {
+  auto = !!old?.auto;
   view.setPics([photos.album.me]);
   save.match[id] ||= freshMatch(id);
   begin(id, save.match[id], {
     human: (s) => s === 0 && !auto,
     send: (s, v) => { if (s === 0) paint({ ...v, tags: [auto ? '托管' : ''] }); },
     opts,
-    saved: (m) => { save.match[id] = m; store(); }
-  });
+    saved: (m) => { save.match[id] = m; store(); },
+    keep: keepHand,
+    auto: (on) => (on === undefined ? auto : (auto = on)),
+    live: () => { clearTimeout(handAt); handAt = null; steady(old); toast(died ? '上次意外退出了，接着打这一局。麻将桌先换成平面的，设置里可以换回来' : '接着打上次没打完的这一局'); },
+    stale: () => { clearTimeout(handAt); handAt = null; keepHand(null); solo(id); toast('上次那一局接不上了，重新发牌'); }
+  }, old);
+  if (old) { const t = table; handAt = setTimeout(() => { if (table === t && handAt) t.stale(); }, 6000); }
 }
-function begin(id, match, port) {
+function begin(id, match, port, old) {
+  clearTimeout(handAt);
+  handAt = null;
+  if (!isMj(id)) solid.rest();
   view.reset();
   shownResult = 0;
-  const t = new (isMj(id) ? MjTable : cards.Table)(id, match, port);
+  const t = new (isMj(id) ? MjTable : cards.Table)(id, match, port, old);
   table = t;
   t.run().catch((e) => {
     console.error(e);
@@ -112,7 +147,7 @@ function begin(id, match, port) {
 view.setup({
   answer: (n, v) => (guest ? guest.net.send({ t: 'answer', n, v }) : table?.answer(0, n, v)),
   stir: () => (guest ? guest.net.send({ t: 'stir' }) : table?.stir(0)),
-  declare: (suit) => (guest ? guest.net.send({ t: 'declare', suit }) : table?.onDeclare?.(0, suit))
+  declare: (suit) => (guest ? guest.net.send({ t: 'declare', suit }) : table?.declare(0, suit))
 });
 function paint(v) {
   if ($('table').hidden) { view.render(v); screen('table'); } else view.render(v);
@@ -121,6 +156,7 @@ function paint(v) {
 /** 离开牌桌：单机回大厅，房主回房间，客人退出房间。 */
 function backOut() {
   table?.stop();
+  if (!room) keepHand(null);
   table = null;
   closeResult();
   view.reset();
@@ -230,9 +266,14 @@ function closeRoom() {
 async function keepAwake() {
   try { await navigator.wakeLock?.request('screen'); } catch { /* 不支持就算了 */ }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && (room || guest)) keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return solid.rest(); // 切出去就先把显存放掉，系统才不急着关我们
+  if (room || guest) keepAwake();
+  if (view.current()) view.refresh();
+});
 addEventListener('beforeunload', (e) => { if (room?.seats.some((s) => s.kind === 'peer')) e.preventDefault(); });
 addEventListener('pagehide', () => {
+  solid.rest();
   if (room) room.seats.forEach((s) => s.conn && room.net.send(s.conn, { t: 'bye' }));
 });
 
@@ -488,6 +529,7 @@ function showRules(id) {
 }
 function setAuto(on) {
   auto = on;
+  table?.auto(on);
   if (guest) return guest.net.send({ t: 'auto', on });
   if (on) table?.handOver(0);
   table?.show();
@@ -598,3 +640,8 @@ function drawLobby() {
 drawLobby();
 const invited = net.cleanCode(new URLSearchParams(location.search).get('room'));
 if (invited) askJoin(invited);
+else {
+  const old = lastHand();
+  if (old) solo(old.id, old);
+  else if (died) toast('上次意外退出了。麻将桌先换成平面的，设置里可以换回来');
+}
